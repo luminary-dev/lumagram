@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlowProvider, MarkerType, type Node, type Edge } from "@xyflow/react";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
-import { Boxes, ClipboardCopy, Moon, Search, Sparkles, Sun } from "lucide-react";
+import { ClipboardCopy, Moon, Search, Sparkles, Sun } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
 import { DiagramCanvas, type ManualEdgeOptions } from "@/components/diagram-canvas";
@@ -398,8 +397,16 @@ export default function Home() {
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
-        <Boxes className="h-5 w-5 text-primary" />
-        <h1 className="text-sm font-semibold">Cloud Diagram Creator</h1>
+        <a
+          href="https://luminary-dev.xyz"
+          target="_blank"
+          rel="noreferrer"
+          className="text-lg font-extrabold tracking-[-0.04em] text-foreground"
+        >
+          Luminary<span className="text-primary">.</span>
+        </a>
+        <span className="h-4 w-px bg-border" />
+        <h1 className="text-sm font-semibold">Diagrams</h1>
         <Button
           variant="ghost"
           size="icon"
@@ -927,6 +934,32 @@ A -> B [#ff8800]             any hex`}</pre>
           </ReactFlowProvider>
         </main>
       </div>
+
+      <footer className="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-border px-4 text-[11px] text-muted-foreground">
+        <p className="truncate">
+          <span className="font-extrabold tracking-[-0.04em] text-foreground">
+            Luminary<span className="text-primary">.</span>
+          </span>{" "}
+          — Diagrams is a product of{" "}
+          <a
+            href="https://luminary-dev.xyz"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-foreground underline-offset-2 hover:underline"
+          >
+            Luminary
+          </a>
+          , a full-service digital studio.
+        </p>
+        <a
+          href="https://luminary-dev.xyz"
+          target="_blank"
+          rel="noreferrer"
+          className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline"
+        >
+          luminary-dev.xyz
+        </a>
+      </footer>
     </div>
   );
 }
