@@ -1,0 +1,346 @@
+import manifest from "./icon-manifest.json";
+import darkIcons from "./dark-icons.json";
+
+export interface CatalogEntry {
+  label: string;
+  icon: string; // absolute URL path
+  provider: string;
+  category: string;
+}
+
+interface ManifestEntry {
+  p: string; // path under /graphics
+  l: string; // label
+  v: string; // provider
+  c: string; // category
+  a?: string[]; // extra aliases
+}
+
+const ENTRIES: CatalogEntry[] = (manifest as ManifestEntry[]).map((m) => ({
+  label: m.l,
+  icon: `/graphics/${m.p}`,
+  provider: m.v,
+  category: m.c,
+}));
+
+/** Collapse to lowercase alphanumerics: "Route 53" and "route53" match. */
+function key(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function stripVendor(s: string): string {
+  return s.replace(/^(amazon|aws|azure|microsoft|google cloud|google|gcp)\s+/i, "");
+}
+
+// Path (under /graphics) → entry, for curated alias registration.
+const byPath = new Map<string, CatalogEntry>();
+(manifest as ManifestEntry[]).forEach((m, i) => byPath.set(m.p, ENTRIES[i]));
+
+/**
+ * Hand-picked aliases for things people actually type. Registered with top
+ * priority, before the generated alias index. Paths are verified by
+ * scripts/check-catalog.mjs.
+ */
+const CURATED: Array<[path: string, aliases: string[]]> = [
+  // AWS
+  ["aws/service/AmazonEC2.svg", ["ec2", "instance", "vm", "virtual machine aws"]],
+  ["aws/service/AWSLambda.svg", ["lambda", "function", "serverless function"]],
+  ["aws/service/AWSElasticBeanstalk.svg", ["beanstalk", "elastic beanstalk"]],
+  ["aws/service/AmazonEC2AutoScaling.svg", ["autoscaling", "auto scaling", "asg"]],
+  ["aws/service/AmazonElasticContainerService.svg", ["ecs", "container service"]],
+  ["aws/service/AmazonElasticKubernetesService.svg", ["eks"]],
+  ["aws/service/AWSFargate.svg", ["fargate"]],
+  ["aws/service/AmazonElasticContainerRegistry.svg", ["ecr", "container registry"]],
+  ["aws/service/AmazonSimpleStorageService.svg", ["s3", "bucket", "object storage"]],
+  ["aws/service/AmazonEFS.svg", ["efs", "elastic file system"]],
+  ["aws/service/AmazonElasticBlockStore.svg", ["ebs", "block store"]],
+  ["aws/service/AWSBackup.svg", ["backup"]],
+  ["aws/service/AmazonSimpleStorageServiceGlacier.svg", ["glacier", "archive"]],
+  ["aws/service/AmazonRDS.svg", ["rds", "database", "db", "sql server", "relational database"]],
+  ["aws/service/AmazonDynamoDB.svg", ["dynamodb", "dynamo", "ddb"]],
+  ["aws/service/AmazonAurora.svg", ["aurora"]],
+  ["aws/service/AmazonElastiCache.svg", ["elasticache", "cache"]],
+  ["aws/service/AmazonDocumentDB.svg", ["documentdb", "docdb"]],
+  ["aws/service/AmazonCloudFront.svg", ["cloudfront", "cdn"]],
+  ["aws/service/AmazonRoute53.svg", ["route53", "route 53", "dns", "r53"]],
+  ["aws/service/ElasticLoadBalancing.svg", ["elb", "alb", "nlb", "load balancer", "application load balancer", "lb"]],
+  ["aws/service/AmazonVirtualPrivateCloud.svg", ["vpc", "virtual private cloud"]],
+  ["aws/service/AWSDirectConnect.svg", ["direct connect", "dx"]],
+  ["aws/service/AWSGlobalAccelerator.svg", ["global accelerator"]],
+  ["aws/service/AmazonAPIGateway.svg", ["api gateway", "apigw", "api", "rest api"]],
+  ["aws/service/AmazonSimpleQueueService.svg", ["sqs", "queue"]],
+  ["aws/service/AmazonSimpleNotificationService.svg", ["sns", "notification", "topic"]],
+  ["aws/service/AmazonEventBridge.svg", ["eventbridge", "event bus", "events"]],
+  ["aws/service/AWSStepFunctions.svg", ["step functions", "state machine", "sfn"]],
+  ["aws/service/AWSAppSync.svg", ["appsync"]],
+  ["aws/service/AWSIdentityandAccessManagement.svg", ["iam", "identity"]],
+  ["aws/service/AmazonCognito.svg", ["cognito", "user pool"]],
+  ["aws/service/AWSKeyManagementService.svg", ["kms", "key management", "encryption"]],
+  ["aws/service/AWSSecretsManager.svg", ["secrets manager", "secrets"]],
+  ["aws/service/AWSWAF.svg", ["waf", "web application firewall"]],
+  ["aws/service/AWSShield.svg", ["shield", "ddos"]],
+  ["aws/service/AWSCertificateManager.svg", ["acm", "certificate", "tls", "ssl"]],
+  ["aws/service/AmazonCloudWatch.svg", ["cloudwatch", "monitoring", "logs", "metrics", "alarms"]],
+  ["aws/service/AWSCloudFormation.svg", ["cloudformation", "cfn"]],
+  ["aws/service/AWSCloudTrail.svg", ["cloudtrail", "audit"]],
+  ["aws/service/AWSSystemsManager.svg", ["ssm", "systems manager", "parameter store"]],
+  ["aws/service/AmazonKinesis.svg", ["kinesis", "data stream", "firehose"]],
+  ["aws/service/AmazonAthena.svg", ["athena"]],
+  ["aws/service/AmazonRedshift.svg", ["redshift", "data warehouse", "warehouse"]],
+  ["aws/service/AWSGlue.svg", ["glue", "etl"]],
+  ["aws/service/AmazonEMR.svg", ["emr"]],
+  ["aws/service/AmazonOpenSearchService.svg", ["opensearch"]],
+  ["aws/service/AmazonQuickSuite.svg", ["quicksight", "quick suite"]],
+  ["aws/service/AmazonManagedStreamingforApacheKafka.svg", ["msk"]],
+  ["aws/service/AmazonSageMaker.svg", ["sagemaker", "ml"]],
+  ["aws/service/AmazonBedrock.svg", ["bedrock", "llm", "genai"]],
+  ["aws/service/AWSAmplify.svg", ["amplify"]],
+  ["aws/service/AWSCodePipeline.svg", ["codepipeline", "ci/cd", "cicd"]],
+  ["aws/service/AWSCodeBuild.svg", ["codebuild"]],
+  ["aws/service/AWSCodeDeploy.svg", ["codedeploy"]],
+  ["aws/service/AWSOrganizations.svg", ["organizations", "scp", "service control policy"]],
+  ["aws/service/AmazonSimpleEmailService.svg", ["ses", "email service"]],
+  // Protocol & server icons
+  ["aws/resource/AWSTransferFamilyAWSSFTP.svg", ["sftp", "sftp server"]],
+  ["aws/resource/AWSTransferFamilyAWSFTP.svg", ["ftp", "ftp server"]],
+  ["aws/resource/AWSTransferFamilyAWSFTPS.svg", ["ftps"]],
+  ["dev/ssh.svg", ["ssh", "ssh server"]],
+  ["aws/resource/Email.svg", ["mail", "email", "smtp", "smtp server", "mail server", "imap", "pop3", "mailbox", "inbox"]],
+  ["aws/resource/Servers.svg", ["servers", "server farm", "web server", "app server", "application server"]],
+  ["dev/nginx.svg", ["nginx", "reverse proxy", "proxy"]],
+  ["aws/resource/AmazonVPCVPNGateway.svg", ["vpn", "vpn gateway", "vpn server"]],
+  ["aws/resource/AmazonVPCVPNConnection.svg", ["vpn connection", "site to site vpn"]],
+  ["brands/openvpn.svg", ["openvpn"]],
+  ["aws/resource/Firewall.svg", ["generic firewall", "network firewall"]],
+  ["aws/group/Privatesubnet.svg", ["private subnet", "subnet private"]],
+  ["aws/group/Publicsubnet.svg", ["public subnet", "subnet public"]],
+  ["aws/resource/AmazonVPCEndpoints.svg", ["vpc endpoint", "vpc endpoints", "endpoint", "endpoints"]],
+  ["aws/group/AWSCloud.svg", ["aws", "aws cloud"]],
+  ["aws/group/AWSAccount.svg", ["aws account", "account"]],
+  // Generic actors (AWS resource style)
+  ["aws/resource/Credentials.svg", ["key", "credentials", "api key", "token"]],
+  ["aws/resource/Document.svg", ["file", "file text", "document", "doc", "report", "summary"]],
+  ["aws/resource/User.svg", ["user", "actor", "customer", "person", "visitor"]],
+  ["aws/resource/Users.svg", ["users", "customers", "people", "clients"]],
+  ["aws/resource/Client.svg", ["client", "browser", "desktop", "web client", "monitor", "screen"]],
+  ["dev/bash.svg", ["terminal", "shell", "cli", "console", "bash"]],
+  ["aws/resource/Internet.svg", ["internet", "www"]],
+  ["aws/resource/Mobileclient.svg", ["mobile", "phone", "mobile app", "ios app", "android app"]],
+  ["aws/resource/Server.svg", ["generic server", "on-prem", "on premise", "host"]],
+  ["aws/resource/AmazonVPCInternetGateway.svg", ["internet gateway", "igw"]],
+  ["aws/resource/AmazonVPCNATGateway.svg", ["nat", "nat gateway"]],
+  // Azure
+  ["azure/compute/Virtual-Machine.svg", ["azure vm", "azure virtual machine"]],
+  ["azure/compute/Function-Apps.svg", ["azure functions", "azure function", "function app"]],
+  ["azure/databases/Azure-Cosmos-DB.svg", ["cosmos", "cosmos db", "cosmosdb"]],
+  ["azure/databases/SQL-Database.svg", ["azure sql", "sql database"]],
+  ["azure/storage/Storage-Accounts.svg", ["storage account", "blob storage", "blob"]],
+  ["azure/containers/Kubernetes-Services.svg", ["aks", "azure kubernetes"]],
+  ["azure/app-services/App-Services.svg", ["app service"]],
+  ["azure/identity/Entra-ID-Protection.svg", ["entra", "azure ad", "active directory", "entra id"]],
+  ["azure/security/Key-Vaults.svg", ["key vault", "keyvault"]],
+  ["azure/integration/Azure-Service-Bus.svg", ["service bus"]],
+  ["azure/analytics/Event-Hubs.svg", ["event hub", "event hubs"]],
+  ["azure/networking/Application-Gateways.svg", ["application gateway", "app gateway"]],
+  ["azure/networking/Virtual-Networks.svg", ["vnet", "virtual network"]],
+  ["azure/devops/Azure-DevOps.svg", ["azure devops"]],
+  // GCP
+  ["gcp/compute_engine.svg", ["gce", "compute engine"]],
+  ["gcp/google_kubernetes_engine.svg", ["gke", "kubernetes engine"]],
+  ["gcp/cloud_run.svg", ["cloud run"]],
+  ["gcp/cloud_functions.svg", ["cloud functions", "cloud function"]],
+  ["gcp/bigquery.svg", ["bigquery", "bq"]],
+  ["gcp/cloud_storage.svg", ["gcs", "cloud storage"]],
+  ["gcp/pubsub.svg", ["pubsub", "pub/sub", "pub sub"]],
+  ["gcp/cloud_sql.svg", ["cloud sql"]],
+  ["gcp/cloud_spanner.svg", ["spanner"]],
+  ["gcp/firestore.svg", ["firestore"]],
+  ["gcp/bigtable.svg", ["bigtable"]],
+  ["gcp/dataflow.svg", ["dataflow"]],
+  ["gcp/vertexai.svg", ["vertex ai", "vertex"]],
+  ["gcp/cloud_cdn.svg", ["cloud cdn"]],
+  ["gcp/cloud_load_balancing.svg", ["cloud load balancing", "gclb"]],
+  // Dev tools & databases
+  ["dev/kubernetes.svg", ["kubernetes", "k8s"]],
+  ["dev/docker.svg", ["docker", "container"]],
+  ["dev/postgresql.svg", ["postgres", "postgresql", "pg"]],
+  ["dev/mysql.svg", ["mysql"]],
+  ["dev/mariadb.svg", ["mariadb"]],
+  ["dev/mongodb.svg", ["mongodb", "mongo"]],
+  ["dev/redis.svg", ["redis"]],
+  ["dev/apachekafka.svg", ["kafka", "apache kafka"]],
+  ["dev/elasticsearch.svg", ["elasticsearch", "elastic"]],
+  ["dev/rabbitmq.svg", ["rabbitmq", "rabbit"]],
+  ["dev/sqlite.svg", ["sqlite"]],
+  ["dev/cassandra.svg", ["cassandra"]],
+  ["dev/clickhouse.svg", ["clickhouse"]],
+  ["dev/git.svg", ["git"]],
+  ["dev/gitlab.svg", ["gitlab"]],
+  ["dev/bitbucket.svg", ["bitbucket"]],
+  ["dev/cloudflare.svg", ["cloudflare"]],
+  ["dev/firebase.svg", ["firebase"]],
+  ["dev/supabase.svg", ["supabase"]],
+  ["dev/vercel.svg", ["vercel"]],
+  ["dev/netlify.svg", ["netlify"]],
+  ["dev/nginx.svg", ["nginx"]],
+  ["dev/react.svg", ["react"]],
+  ["dev/nextjs.svg", ["nextjs", "next.js", "next"]],
+  ["dev/nodejs.svg", ["node", "nodejs", "node.js"]],
+  ["dev/python.svg", ["python"]],
+  ["dev/typescript.svg", ["typescript", "ts"]],
+  ["dev/graphql.svg", ["graphql"]],
+  ["dev/prometheus.svg", ["prometheus"]],
+  ["dev/grafana.svg", ["grafana"]],
+  ["dev/jenkins.svg", ["jenkins"]],
+  ["dev/terraform.svg", ["terraform"]],
+  ["dev/ansible.svg", ["ansible"]],
+  ["dev/slack.svg", ["slack"]],
+  // Brands / socials / auth / third-party
+  ["brands/github.svg", ["github", "gh"]],
+  ["brands/githubactions.svg", ["github actions", "actions"]],
+  ["brands/auth0.svg", ["auth0"]],
+  ["brands/okta.svg", ["okta"]],
+  ["brands/clerk.svg", ["clerk"]],
+  ["brands/stripe.svg", ["stripe", "payments"]],
+  ["brands/paypal.svg", ["paypal"]],
+  ["dev/twilio.svg", ["twilio", "sms"]],
+  ["brands/sendgrid.svg", ["sendgrid"]],
+  ["brands/discord.svg", ["discord"]],
+  ["brands/x.svg", ["x", "twitter"]],
+  ["brands/facebook.svg", ["facebook", "fb"]],
+  ["brands/instagram.svg", ["instagram", "ig"]],
+  ["dev/linkedin.svg", ["linkedin"]],
+  ["brands/youtube.svg", ["youtube"]],
+  ["brands/whatsapp.svg", ["whatsapp"]],
+  ["brands/telegram.svg", ["telegram"]],
+  ["brands/openai.svg", ["openai", "gpt", "chatgpt"]],
+  ["brands/anthropic.svg", ["anthropic"]],
+  ["brands/claude.svg", ["claude"]],
+  ["brands/googlegemini.svg", ["gemini", "google gemini"]],
+  ["brands/githubcopilot.svg", ["copilot", "github copilot"]],
+  ["brands/mistralai.svg", ["mistral", "mistral ai"]],
+  ["brands/huggingface.svg", ["huggingface", "hugging face", "hf"]],
+  ["brands/deepseek.svg", ["deepseek"]],
+  ["brands/perplexity.svg", ["perplexity"]],
+  ["brands/ollama.svg", ["ollama"]],
+  ["brands/langchain.svg", ["langchain"]],
+  ["brands/qwen.svg", ["qwen"]],
+  ["brands/kimi.svg", ["kimi"]],
+  ["brands/nvidia.svg", ["nvidia", "cuda"]],
+  ["brands/meta.svg", ["meta", "llama"]],
+  ["brands/cursor.svg", ["cursor"]],
+  ["brands/n8n.svg", ["n8n"]],
+  ["brands/zapier.svg", ["zapier"]],
+  ["brands/v0.svg", ["v0"]],
+  ["brands/googleauthenticator.svg", ["mfa", "authenticator"]],
+  ["brands/datadog.svg", ["datadog"]],
+  ["brands/sentry.svg", ["sentry"]],
+  ["brands/snowflake.svg", ["snowflake"]],
+  ["brands/databricks.svg", ["databricks"]],
+  ["brands/shopify.svg", ["shopify"]],
+  ["dev/salesforce.svg", ["salesforce"]],
+];
+
+// Alias index. Registration order defines priority — first write wins.
+const index = new Map<string, CatalogEntry>();
+
+function register(alias: string, entry: CatalogEntry) {
+  const k = key(alias);
+  if (k.length === 0) return;
+  if (!index.has(k)) index.set(k, entry);
+}
+
+for (const [path, aliases] of CURATED) {
+  const entry = byPath.get(path);
+  if (!entry) continue; // verified separately by scripts/check-catalog.mjs
+  for (const a of aliases) register(a, entry);
+}
+
+const PROVIDER_ORDER = ["aws", "azure", "gcp", "general", "brands", "dev"];
+for (const provider of PROVIDER_ORDER) {
+  for (const entry of ENTRIES) {
+    if (entry.provider !== provider) continue;
+    register(entry.label, entry);
+    register(stripVendor(entry.label), entry);
+  }
+}
+// Extra aka aliases last (they can be quirky)
+(manifest as ManifestEntry[]).forEach((m, i) => {
+  for (const a of m.a ?? []) register(a, ENTRIES[i]);
+});
+
+/** Resolve free-form text to a catalog entry. */
+export function resolveService(raw: string): CatalogEntry | undefined {
+  const k1 = key(raw);
+  if (index.has(k1)) return index.get(k1);
+  const k2 = key(stripVendor(raw.trim()));
+  if (index.has(k2)) return index.get(k2);
+  // longest alias fully contained in the text
+  let best: CatalogEntry | undefined;
+  let bestLen = 0;
+  for (const [alias, entry] of index) {
+    if (alias.length < 4 || alias.length <= bestLen) continue;
+    if (k1.includes(alias)) {
+      best = entry;
+      bestLen = alias.length;
+    }
+  }
+  return best;
+}
+
+/** Substring search over labels for the palette, optionally provider-scoped. */
+export function searchCatalog(
+  query: string,
+  limit = 200,
+  provider = "all",
+): { entries: CatalogEntry[]; total: number } {
+  const q = query.trim().toLowerCase();
+  const scoped =
+    provider === "all"
+      ? ENTRIES
+      : provider === "ai"
+        ? ENTRIES.filter(isAIEntry)
+        : ENTRIES.filter((e) => e.provider === provider);
+  if (!q) return { entries: scoped.slice(0, limit), total: scoped.length };
+  const starts: CatalogEntry[] = [];
+  const contains: CatalogEntry[] = [];
+  for (const entry of scoped) {
+    const l = entry.label.toLowerCase();
+    if (l.startsWith(q)) starts.push(entry);
+    else if (l.includes(q)) contains.push(entry);
+  }
+  const all = [...starts, ...contains];
+  return { entries: all.slice(0, limit), total: all.length };
+}
+
+export const CATALOG = ENTRIES;
+export const PROVIDER_LABELS: Record<string, string> = {
+  ai: "AI",
+  aws: "AWS",
+  azure: "Azure",
+  gcp: "Google Cloud",
+  general: "General & Shapes",
+  dev: "Dev Tools",
+  brands: "Brands & SaaS",
+};
+export const PROVIDER_FILTERS = ["all", "ai", "aws", "azure", "gcp", "general", "dev", "brands"] as const;
+
+// Cross-provider AI lens: OpenAI/Claude/Gemini-style brands plus each cloud's AI/ML services.
+const AI_RE = /openai|claude|anthropic|gemini|copilot|hugging ?face|mistral|deepseek|perplexity|ollama|midjourney|stability|langchain|llama|groq|cohere|nvidia|qwen|kimi|bedrock|sagemaker|vertex|automl|dialogflow|cognitive|bot service|machine learning|artificial intelligence|neural|deep ?learning|genai|generative|chatgpt|gpt|augmented ai|comprehend|rekognition|polly|textract|transcribe|translate|lex\b|kendra|personalize|forecast|deepracer|openrouter|replicate|\bai\b|\bml\b/i;
+export const isAIEntry = (e: CatalogEntry) => AI_RE.test(e.label);
+export const FALLBACK_ICON = "/graphics/aws/resource/Server.svg";
+
+// Icons that are entirely dark-colored have light variants under /graphics/_dark
+// (generated by scripts/build-dark-variants.mjs) so they stay visible in dark mode.
+const darkVariantSet = new Set(darkIcons as string[]);
+export function themedIcon(icon: string, isDark: boolean): string {
+  if (!isDark) return icon;
+  const rel = icon.replace(/^\/graphics\//, "");
+  return darkVariantSet.has(rel) ? `/graphics/_dark/${rel}` : icon;
+}
+
+/** Popular entries shown in the palette before searching. */
+export const FEATURED_PATHS = [...new Set(CURATED.map(([path]) => path))];
+export function featuredEntries(): CatalogEntry[] {
+  return FEATURED_PATHS.map((p) => byPath.get(p)).filter((e): e is CatalogEntry => !!e);
+}

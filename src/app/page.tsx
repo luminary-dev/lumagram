@@ -1,0 +1,932 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactFlowProvider, MarkerType, type Node, type Edge } from "@xyflow/react";
+import { toast } from "sonner";
+import { useTheme } from "next-themes";
+import { Boxes, ClipboardCopy, Moon, Search, Sparkles, Sun } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+
+import { DiagramCanvas, type ManualEdgeOptions } from "@/components/diagram-canvas";
+import { serializeDiagram } from "@/lib/serialize";
+import { parseDiagram, type ParseResult } from "@/lib/parser";
+import { layoutGraph, assignHandles } from "@/lib/layout";
+import { layoutWithElk } from "@/lib/elk-layout";
+import {
+  searchCatalog,
+  featuredEntries,
+  themedIcon,
+  CATALOG,
+  PROVIDER_LABELS,
+  PROVIDER_FILTERS,
+  type CatalogEntry,
+} from "@/lib/catalog";
+
+const CATALOG_TOTAL = CATALOG.length;
+
+const EXAMPLES: Record<string, string> = {
+  "AWS three-tier VPC": `Users -> Route 53
+region us-east-1 {
+  vpc Production VPC {
+    subnet Public Subnet {
+      ALB
+      NAT Gateway
+    }
+    subnet Private Subnet {
+      Web Tier (ec2)
+      RDS
+      ElastiCache
+    }
+  }
+}
+Route 53 -> ALB -> Web Tier (ec2)
+Web Tier (ec2) -> RDS
+Web Tier (ec2) <-> ElastiCache
+Web Tier (ec2) --> CloudWatch : logs`,
+  "Serverless API": `Users -> CloudFront -> API Gateway -> Checkout (lambda) -> DynamoDB
+API Gateway -> Cognito : auth
+Checkout (lambda) --> CloudWatch : logs
+Checkout (lambda) -> SQS -> Worker (lambda) -> S3`,
+  "Multi-cloud + SaaS": `Mobile App (mobile) -> Cloudflare -> API Gateway
+API Gateway -> Auth0 : login
+API Gateway -> Orders (cloud run) -> Firestore
+Orders (cloud run) -> Stripe : payment
+Orders (cloud run) --> Datadog : traces
+GitHub -> GitHub Actions -> Orders (cloud run) : deploy`,
+  "Kubernetes platform": `Users -> Cloudflare -> Ingress (nginx)
+cluster EKS Cluster {
+  Ingress (nginx)
+  API (nodejs)
+  Frontend (react)
+}
+Ingress (nginx) -> Frontend (react) -> API (nodejs)
+API (nodejs) -> PostgreSQL
+API (nodejs) <-> Redis
+API (nodejs) --> Prometheus : metrics
+Prometheus -> Grafana`,
+};
+
+const DEFAULT_EXAMPLE = "AWS three-tier VPC";
+
+const AI_PROMPT = `You are writing input for a diagram-as-code tool. Output ONLY the diagram text — no explanations, no code fences.
+
+Syntax rules:
+- One statement per line.
+- Connections: A -> B (arrow), A -> B : label (labeled), A --> B (dashed), A ..> B (dotted), A <-> B (both ways), A -> B, C, D (fan-out).
+- Nodes: plain names pick icons automatically (EC2, ALB, postgres, redis, github actions, auth0, stripe, openai...).
+  Custom name + type: Checkout API (lambda). Explicit icon: Runner [icon: python].
+- Groups are nestable: vpc Production { ... } — kinds: vpc, subnet, region, az, account, cloud, cluster, sg, group.
+- Color one line's arrows by ending it with [red] or [#ff8800] (or [color: red] after a label).
+- Optional first line: title My Architecture
+- Comments start with # or //.
+
+Icons exist for every AWS, Azure and Google Cloud service, plus databases, dev tools, git/CI, auth, socials, SaaS brands and protocol servers (sftp, smtp, vpn, ssh).
+
+Describe this system as a diagram:
+[DESCRIBE YOUR SYSTEM HERE — the services, how they connect, and what sits inside what]`;
+
+const ARROW_COLORS: Array<{ label: string; value: string }> = [
+  { label: "Black", value: "#1A1A1A" },
+  { label: "Gray", value: "#64748B" },
+  { label: "Blue", value: "#2563EB" },
+  { label: "Green", value: "#16A34A" },
+  { label: "Red", value: "#DC2626" },
+  { label: "Orange", value: "#EA580C" },
+  { label: "Violet", value: "#7C3AED" },
+];
+
+const ARROW_TYPES: Array<{ label: string; value: string }> = [
+  { label: "Smooth", value: "smoothstep" },
+  { label: "Straight", value: "straight" },
+  { label: "Curved", value: "default" },
+  { label: "Step", value: "step" },
+];
+
+const LINE_STYLES: Array<{ label: string; value: string }> = [
+  { label: "Solid", value: "solid" },
+  { label: "Dashed", value: "dashed" },
+  { label: "Dotted", value: "dotted" },
+];
+
+const BOX_COLORS: Array<{ label: string; value: string }> = [
+  { label: "Auto", value: "auto" },
+  ...ARROW_COLORS,
+];
+
+function buildFlow(
+  result: ParseResult,
+  showNumbers: boolean,
+  defaultColor: string,
+  arrowType: string,
+  lineStyle: string,
+  boxColor: string,
+): { nodes: Node[]; edges: Edge[] } {
+  const nodes: Node[] = [
+    ...result.groups.map((g) => ({
+      id: g.id,
+      type: "group",
+      position: { x: 0, y: 0 },
+      data: { label: g.label, kind: g.kind, icon: g.icon, line: g.line },
+      ...(g.parent ? { parentId: g.parent } : {}),
+    })),
+    ...result.nodes.map((n) => ({
+      id: n.id,
+      type: "aws",
+      position: { x: 0, y: 0 },
+      data: {
+        label: n.label,
+        icon: n.icon,
+        serviceLabel: n.serviceLabel,
+        unknown: n.unknown,
+        color: n.color,
+        boxColor: boxColor === "auto" ? undefined : boxColor,
+        line: n.line,
+      },
+      ...(n.parent ? { parentId: n.parent } : {}),
+    })),
+  ];
+
+  // offset parallel edges between the same pair so they don't overlap
+  const pairCount = new Map<string, number>();
+  const edges: Edge[] = result.edges.map((e) => {
+    const pairKey = [e.source, e.target].sort().join("|");
+    const k = pairCount.get(pairKey) ?? 0;
+    pairCount.set(pairKey, k + 1);
+    const label = showNumbers ? (e.label ? `${e.seq} · ${e.label}` : `${e.seq}`) : e.label;
+    const color = e.color ?? defaultColor;
+    const dash = e.dashed
+      ? "7 5"
+      : e.dotted
+        ? "2 5"
+        : lineStyle === "dashed"
+          ? "7 5"
+          : lineStyle === "dotted"
+            ? "2 5"
+            : undefined;
+    return {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      label,
+      type: "editable",
+      data: { variant: arrowType, offset: 24 + k * 16, line: e.line },
+      style: {
+        stroke: color,
+        strokeWidth: 1.3,
+        strokeOpacity: 0.92,
+        ...(dash ? { strokeDasharray: dash } : {}),
+      },
+      markerEnd: { type: MarkerType.ArrowClosed, color, width: 15, height: 15 },
+      ...(e.bidirectional
+        ? { markerStart: { type: MarkerType.ArrowClosed, color, width: 15, height: 15 } }
+        : {}),
+    } as Edge;
+  });
+
+  return { nodes, edges };
+}
+
+export default function Home() {
+  const [text, setText] = useState(EXAMPLES[DEFAULT_EXAMPLE]);
+  const [direction, setDirection] = useState<"LR" | "TB">("LR");
+  const [showNumbers, setShowNumbers] = useState(false);
+  const [arrowColor, setArrowColor] = useState(ARROW_COLORS[0].value);
+  const [arrowType, setArrowType] = useState(ARROW_TYPES[0].value);
+  const [lineStyle, setLineStyle] = useState(LINE_STYLES[0].value);
+  const [boxColor, setBoxColor] = useState(BOX_COLORS[0].value);
+  const [nodes, setNodes] = useState<Node[]>([]);
+  const [edges, setEdges] = useState<Edge[]>([]);
+  const [fitTrigger, setFitTrigger] = useState(0);
+  const [query, setQuery] = useState("");
+  const [providerFilter, setProviderFilter] = useState<string>("all");
+  const [activeTab, setActiveTab] = useState("builder");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const optsRef = useRef({ direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, resolvedTheme });
+  optsRef.current = { direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, resolvedTheme };
+
+  const generate = useCallback(
+    async (
+      source: string,
+      opts: {
+        silent?: boolean;
+        dir?: "LR" | "TB";
+        numbers?: boolean;
+        color?: string;
+        type?: string;
+        line?: string;
+        box?: string;
+      } = {},
+    ) => {
+      const numbers = opts.numbers ?? optsRef.current.showNumbers;
+      let color = opts.color ?? optsRef.current.arrowColor;
+      const type = opts.type ?? optsRef.current.arrowType;
+      const line = opts.line ?? optsRef.current.lineStyle;
+      const box = opts.box ?? optsRef.current.boxColor;
+      // default black flips to light in dark mode so arrows stay visible
+      if (color === ARROW_COLORS[0].value && optsRef.current.resolvedTheme === "dark") {
+        color = "#E5E5E5";
+      }
+      const result = parseDiagram(source);
+      if (result.nodes.length === 0) {
+        if (!opts.silent) toast.error("Couldn't find any services. Try e.g. \"Users -> ALB -> EC2 -> RDS\".");
+        return;
+      }
+      // a Mermaid header ("flowchart TB") wins unless the user explicitly picked a direction
+      const dir = opts.dir ?? result.direction ?? optsRef.current.direction;
+      if (result.direction && !opts.dir && result.direction !== optsRef.current.direction) {
+        setDirection(result.direction);
+      }
+      const { nodes: rfNodes, edges: rfEdges } = buildFlow(result, numbers, color, type, line, box);
+      let laidOut: Node[];
+      let finalEdges: Edge[];
+      try {
+        // ELK: hierarchy-aware layered layout with collision-avoiding edge routes
+        const res = await layoutWithElk(rfNodes, rfEdges, dir);
+        laidOut = res.nodes;
+        finalEdges = res.edges;
+      } catch (err) {
+        console.warn("ELK layout failed — falling back to dagre", err);
+        const laid = layoutGraph(rfNodes, rfEdges, dir);
+        const spread = assignHandles(laid, rfEdges);
+        laidOut = spread.nodes;
+        finalEdges = spread.edges;
+      }
+      if (result.title) {
+        const roots = laidOut.filter((n) => !n.parentId);
+        const minX = Math.min(...roots.map((n) => n.position.x));
+        const minY = Math.min(...roots.map((n) => n.position.y));
+        laidOut = [
+          {
+            id: "__title__",
+            type: "title",
+            position: { x: minX, y: minY - 72 },
+            data: { label: result.title },
+            selectable: false,
+          },
+          ...laidOut,
+        ];
+      }
+      setNodes(laidOut);
+      setEdges(finalEdges);
+      setFitTrigger((v) => v + 1);
+      if (!opts.silent) {
+        for (const warning of result.warnings) toast.warning(warning);
+        toast.success(
+          `Diagram built: ${result.nodes.length} services, ${result.edges.length} connections` +
+            (result.groups.length ? `, ${result.groups.length} groups.` : "."),
+        );
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    generate(EXAMPLES[DEFAULT_EXAMPLE], { silent: true });
+  }, [generate]);
+
+  // re-color arrows when the theme flips
+  const lastTheme = useRef(resolvedTheme);
+  useEffect(() => {
+    if (mounted && resolvedTheme !== lastTheme.current) {
+      lastTheme.current = resolvedTheme;
+      generate(text, { silent: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedTheme, mounted]);
+
+  const [iconLimit, setIconLimit] = useState(200);
+  useEffect(() => setIconLimit(200), [query, providerFilter]);
+
+  const { entries: searchResults, total: searchTotal } = useMemo(() => {
+    if (query.trim() || providerFilter !== "all") return searchCatalog(query, iconLimit, providerFilter);
+    const featured = featuredEntries();
+    return { entries: featured, total: featured.length };
+  }, [query, providerFilter, iconLimit]);
+
+  const groupedResults = useMemo(() => {
+    const groups = new Map<string, CatalogEntry[]>();
+    for (const entry of searchResults) {
+      const list = groups.get(entry.provider) ?? [];
+      list.push(entry);
+      groups.set(entry.provider, list);
+    }
+    return [...groups.entries()];
+  }, [searchResults]);
+
+  const appendToBuilder = (entry: CatalogEntry) =>
+    setText((t) => (t.trim() ? `${t}\n${entry.label}` : entry.label));
+
+  const effectiveArrowColor =
+    arrowColor === ARROW_COLORS[0].value && mounted && resolvedTheme === "dark"
+      ? "#E5E5E5"
+      : arrowColor;
+
+  const manualEdgeOptions = useMemo<ManualEdgeOptions>(
+    () => ({
+      color: effectiveArrowColor,
+      variant: arrowType,
+      dash: lineStyle === "dashed" ? "7 5" : lineStyle === "dotted" ? "2 5" : undefined,
+    }),
+    [effectiveArrowColor, arrowType, lineStyle],
+  );
+
+  const captureCanvas = () => {
+    if (nodes.filter((n) => n.type !== "title").length === 0) {
+      toast.error("Canvas is empty — drag icons from the Icons tab to start building.");
+      return;
+    }
+    setText(serializeDiagram(nodes, edges, effectiveArrowColor));
+    toast.success("Canvas captured into the builder text.");
+  };
+
+  const copyAiPrompt = () => {
+    navigator.clipboard
+      .writeText(AI_PROMPT)
+      .then(() => toast.success("Prompt copied — paste it into ChatGPT, Claude or Gemini."))
+      .catch(() => toast.error("Couldn't access the clipboard."));
+  };
+
+  // manual canvas edits (add/connect/rename/delete/icon swap) sync back into the text
+  const [syncCanvas, setSyncCanvas] = useState(true);
+  const manualDirty = useRef(false);
+  const syncRef = useRef({ syncCanvas, effectiveArrowColor });
+  syncRef.current = { syncCanvas, effectiveArrowColor };
+  const handleManualChange = useCallback(() => {
+    manualDirty.current = true;
+  }, []);
+  useEffect(() => {
+    if (!manualDirty.current || !syncRef.current.syncCanvas) return;
+    manualDirty.current = false;
+    if (nodes.filter((n) => n.type !== "title").length === 0) return;
+    setText(serializeDiagram(nodes, edges, syncRef.current.effectiveArrowColor));
+  }, [nodes, edges]);
+
+  // clicking a node/arrow on the canvas scrolls to + selects its source line
+  const highlightLine = useCallback(
+    (line: number) => {
+      setActiveTab("builder");
+      requestAnimationFrame(() => {
+        const ta = textareaRef.current;
+        if (!ta) return;
+        const lines = ta.value.split("\n");
+        if (line >= lines.length) return;
+        let start = 0;
+        for (let i = 0; i < line; i++) start += lines[i].length + 1;
+        const end = start + lines[line].length;
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(start, end);
+        const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+        ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 2 + lineHeight);
+      });
+    },
+    [],
+  );
+
+  return (
+    <div className="flex h-screen flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
+        <Boxes className="h-5 w-5 text-primary" />
+        <h1 className="text-sm font-semibold">Cloud Diagram Creator</h1>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto"
+          aria-label="Toggle dark mode"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        >
+          {mounted && resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-[400px] shrink-0 flex-col border-r border-border">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as string)}
+            className="flex min-h-0 flex-1 flex-col gap-0"
+          >
+            <div className="border-b border-border p-3">
+              <TabsList className="w-full">
+                <TabsTrigger value="builder" className="flex-1">Builder</TabsTrigger>
+                <TabsTrigger value="services" className="flex-1">Icons</TabsTrigger>
+                <TabsTrigger value="guide" className="flex-1">Guide</TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="builder" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+              <div className="flex items-center gap-2">
+                <Select
+                  onValueChange={(v) => {
+                    const example = EXAMPLES[v as string];
+                    if (!example) return;
+                    setText(example);
+                    generate(example);
+                  }}
+                >
+                  <SelectTrigger className="flex-1" size="sm">
+                    <SelectValue placeholder="Load an example…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.keys(EXAMPLES).map((name) => (
+                      <SelectItem key={name} value={name}>{name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={direction}
+                  onValueChange={(v) => {
+                    setDirection(v as "LR" | "TB");
+                    generate(text, { silent: true, dir: v as "LR" | "TB" });
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-40">
+                    <SelectValue>{direction === "LR" ? "Left to Right" : "Top to Bottom"}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LR">Left to Right</SelectItem>
+                    <SelectItem value="TB">Top to Bottom</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Textarea
+                ref={textareaRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                spellCheck={false}
+                placeholder={"Users -> CloudFront -> ALB -> EC2 -> RDS"}
+                className="min-h-44 flex-1 resize-none font-mono text-xs leading-relaxed"
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") generate(text);
+                }}
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                  <Label htmlFor="numbers" className="text-xs text-muted-foreground">
+                    Step numbers
+                  </Label>
+                  <Switch
+                    id="numbers"
+                    checked={showNumbers}
+                    onCheckedChange={(checked: boolean) => {
+                      setShowNumbers(checked);
+                      generate(text, { silent: true, numbers: checked });
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                  <Label htmlFor="sync" className="text-xs text-muted-foreground">
+                    Sync edits to text
+                  </Label>
+                  <Switch
+                    id="sync"
+                    checked={syncCanvas}
+                    onCheckedChange={(checked: boolean) => setSyncCanvas(checked)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                  <Label className="text-xs text-muted-foreground">Arrows</Label>
+                  <Select
+                    value={arrowColor}
+                    onValueChange={(v) => {
+                      setArrowColor(v as string);
+                      generate(text, { silent: true, color: v as string });
+                    }}
+                  >
+                    <SelectTrigger size="sm" className="w-24">
+                      <SelectValue>
+                        <span className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: arrowColor }} />
+                          {ARROW_COLORS.find((c) => c.value === arrowColor)?.label}
+                        </span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ARROW_COLORS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          <span className="flex items-center gap-2">
+                            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: c.value }} />
+                            {c.label}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                  <Label className="text-xs text-muted-foreground">Style</Label>
+                  <Select
+                    value={arrowType}
+                    onValueChange={(v) => {
+                      setArrowType(v as string);
+                      generate(text, { silent: true, type: v as string });
+                    }}
+                  >
+                    <SelectTrigger size="sm" className="w-24">
+                      <SelectValue>{ARROW_TYPES.find((t) => t.value === arrowType)?.label}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ARROW_TYPES.map((t) => (
+                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                  <Label className="text-xs text-muted-foreground">Line</Label>
+                  <Select
+                    value={lineStyle}
+                    onValueChange={(v) => {
+                      setLineStyle(v as string);
+                      generate(text, { silent: true, line: v as string });
+                    }}
+                  >
+                    <SelectTrigger size="sm" className="w-24">
+                      <SelectValue>{LINE_STYLES.find((l) => l.value === lineStyle)?.label}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LINE_STYLES.map((s) => (
+                        <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                  <Label className="text-xs text-muted-foreground">Boxes</Label>
+                  <Select
+                    value={boxColor}
+                    onValueChange={(v) => {
+                      const value = v as string;
+                      setBoxColor(value);
+                      // apply live so existing boxes keep their boxed state
+                      setNodes((cur) =>
+                        cur.map((n) =>
+                          n.type === "aws"
+                            ? { ...n, data: { ...n.data, boxColor: value === "auto" ? undefined : value } }
+                            : n,
+                        ),
+                      );
+                    }}
+                  >
+                    <SelectTrigger size="sm" className="w-24">
+                      <SelectValue>{BOX_COLORS.find((c) => c.value === boxColor)?.label}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {BOX_COLORS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          <span className="flex items-center gap-2">
+                            <span
+                              className="h-3 w-3 rounded-full border border-border"
+                              style={c.value === "auto" ? undefined : { backgroundColor: c.value }}
+                            />
+                            {c.label}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <Button onClick={() => generate(text)} className="w-full">
+                <Sparkles className="h-4 w-4" />
+                Generate diagram
+              </Button>
+              <Button variant="outline" onClick={captureCanvas} className="w-full">
+                <ClipboardCopy className="h-4 w-4" />
+                Capture canvas as text
+              </Button>
+
+
+            </TabsContent>
+
+            <TabsContent value="services" className="flex min-h-0 flex-1 flex-col">
+              <div className="space-y-2 border-b border-border p-3">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search 7,900+ icons (EC2, Cosmos DB, GitHub…)"
+                    className="pl-8"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {PROVIDER_FILTERS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setProviderFilter(p)}
+                      className={
+                        providerFilter === p
+                          ? "rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
+                          : "rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-accent"
+                      }
+                    >
+                      {p === "all" ? "All" : PROVIDER_LABELS[p]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <ScrollArea className="min-h-0 flex-1">
+                <div className="space-y-4 p-4">
+                  <p className="text-[11px] text-muted-foreground">
+                    {query.trim() || providerFilter !== "all"
+                      ? `Showing ${searchResults.length.toLocaleString()} of ${searchTotal.toLocaleString()} icons`
+                      : `Popular icons — search or pick a filter to browse all ${CATALOG_TOTAL.toLocaleString()}`}
+                  </p>
+                  {groupedResults.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No icons match “{query}”.</p>
+                  )}
+                  {groupedResults.map(([provider, entries]) => (
+                    <div key={provider}>
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        {PROVIDER_LABELS[provider] ?? provider}
+                        <span className="ml-1.5 font-normal normal-case opacity-60">{entries.length}</span>
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {entries.map((entry) => (
+                          <button
+                            key={entry.icon}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData(
+                                "application/diagram-icon",
+                                JSON.stringify({
+                                  icon: entry.icon,
+                                  label: entry.label,
+                                  serviceLabel: entry.label,
+                                }),
+                              );
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            onClick={() => appendToBuilder(entry)}
+                            title={`Click to add "${entry.label}" to the text — or drag it onto the canvas`}
+                            className="flex cursor-grab items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-left hover:bg-accent active:cursor-grabbing"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={themedIcon(entry.icon, mounted && resolvedTheme === "dark")}
+                              alt=""
+                              loading="lazy"
+                              className="h-6 w-6 shrink-0"
+                            />
+                            <span className="truncate text-xs">{entry.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {searchResults.length < searchTotal && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setIconLimit((l) => l + 400)}
+                    >
+                      Show more ({(searchTotal - searchResults.length).toLocaleString()} remaining)
+                    </Button>
+                  )}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="guide" className="min-h-0 flex-1">
+              <ScrollArea className="h-full">
+                <div className="space-y-5 p-4 text-xs leading-relaxed text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-foreground [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-foreground [&_h4]:font-medium [&_h4]:text-foreground [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2.5 [&_pre]:font-mono [&_pre]:text-[11px] [&_pre]:leading-relaxed [&_pre]:text-foreground">
+                  <div className="space-y-1.5">
+                    <h3>How to use this tool</h3>
+                    <p>
+                      This app turns a description of a system into an architecture diagram you
+                      can download as a PNG. There are <strong>three ways to build</strong>: type
+                      simple text, draw visually with your mouse, or let an AI write the text for
+                      you. Mix them freely — they all stay in sync.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>Cheat sheet</h4>
+                    <pre>{`A -> B : label        connect (--> dashed · ..> dotted · <-> both ways)
+Name (service)        pick an icon by type · Name [icon: x] explicit
+A -> B [red]          color one line's arrows
+vpc Prod { ... }      nested groups
+title My Diagram      heading · #, //, %% comments`}</pre>
+                    <p>
+                      On the canvas: click = spotlight + jump to code · double-click or
+                      right-click a label = rename, an icon = change icon · drag from a node dot =
+                      draw arrow · Backspace = delete · Shift-select = align tools.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>1 · Quick start (30 seconds)</h4>
+                    <p>
+                      In the Builder tab, type one connection per line and press{" "}
+                      <strong>Generate diagram</strong> (or <code>⌘/Ctrl + Enter</code>):
+                    </p>
+                    <pre>{`Users -> Website (nextjs) -> API (lambda) -> Database (rds)`}</pre>
+                    <p>
+                      That&apos;s a complete diagram — names like <code>lambda</code>,{" "}
+                      <code>rds</code>, <code>postgres</code>, <code>github</code> pick the right
+                      icons automatically. Hit <strong>Download PNG</strong> when it looks good.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>2 · Build or edit visually — no code needed</h4>
+                    <p>
+                      Everything can also be done with the mouse, on an empty canvas or on a
+                      generated diagram:
+                    </p>
+                    <p>· <strong>Add a service:</strong> drag any icon from the Icons tab onto the canvas.</p>
+                    <p>· <strong>Connect:</strong> hover a node, then drag from its little dot to another node.</p>
+                    <p>· <strong>Rename:</strong> double-click (or right-click) a node&apos;s label — or an arrow to edit its label.</p>
+                    <p>· <strong>Change an icon:</strong> double-click (or right-click) the icon itself and pick a new one.</p>
+                    <p>· <strong>Delete:</strong> select and press <code>Backspace</code>.</p>
+                    <p>· <strong>Insert something between two services</strong> (e.g. a load balancer): drop it in, delete the old arrow, draw two new ones.</p>
+                    <p>
+                      With <strong>Sync edits to text</strong> on (the default), every one of
+                      these edits rewrites the Builder text automatically, so the code always
+                      matches the picture. Turn it off to protect hand-written text, and use{" "}
+                      <strong>Capture canvas as text</strong> to sync manually.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>3 · Let AI write the diagram for you</h4>
+                    <p>
+                      Paste this prompt into ChatGPT, Claude, Gemini or any assistant, replace the
+                      last line with your system, then paste the answer into the Builder and hit
+                      Generate:
+                    </p>
+                    <pre className="whitespace-pre-wrap">{AI_PROMPT}</pre>
+                    <Button variant="outline" size="sm" className="w-full" onClick={copyAiPrompt}>
+                      <ClipboardCopy className="h-3.5 w-3.5" />
+                      Copy AI prompt
+                    </Button>
+                    <p>
+                      Two more AI routes that work out of the box: ask for a{" "}
+                      <strong>Mermaid flowchart</strong> (most AIs know Mermaid well) and paste it
+                      straight in, or paste an <strong>eraser.io</strong> diagram export — both
+                      dialects are understood automatically.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>4 · Connections</h4>
+                    <pre>{`Users -> CloudFront -> ALB -> EC2   chain (one arrow per hop)
+API > Database                      Eraser style works too
+A --> B                             dashed
+A ..> B                             dotted
+A <-> B                             both directions
+A -> B, C, D                        one-to-many`}</pre>
+                    <p>
+                      Add a label with <code>A -&gt; B : label</code>. Toggle{" "}
+                      <strong>Step numbers</strong> to number every arrow in written order. On the
+                      canvas you can drag a label to reroute its arrow (double-click it to reset).
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>5 · Names &amp; icons</h4>
+                    <pre>{`EC2                          plain name → auto icon
+Checkout API (lambda)        your name + a service type
+Runner [icon: python]        explicit icon
+Risky DB [icon: rds, color: red]   tinted label/box`}</pre>
+                    <p>
+                      7,900+ icons: every AWS, Azure and Google Cloud service, databases, dev
+                      tools, git/CI, auth providers, socials and SaaS brands, protocol servers
+                      (<code>sftp</code>, <code>smtp</code>, <code>vpn</code>, <code>ssh</code>…)
+                      and generic shapes. Search them in the <strong>Icons</strong> tab — click to
+                      insert the name, or drag onto the canvas.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>6 · Groups &amp; nesting</h4>
+                    <pre>{`title My Platform
+region us-east-1 {
+  vpc Production {
+    subnet Private {
+      Web (ec2)
+    }
+  }
+}
+GitHub Actions [icon: github-actions] {
+  Runner [icon: python]
+}`}</pre>
+                    <p>
+                      Kinds: <code>vpc</code> · <code>subnet</code> · <code>region</code> ·{" "}
+                      <code>az</code> · <code>account</code> · <code>cloud</code> ·{" "}
+                      <code>cluster</code> · <code>sg</code> · <code>group</code> — any other name
+                      makes a generic container. Nest as deep as you like; arrows can cross
+                      boundaries or point at a group itself. <code>title …</code> puts a heading
+                      on the diagram (and in the PNG).
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>7 · Mermaid flowcharts</h4>
+                    <pre>{`flowchart LR
+  U[Users] --> CF[CloudFront]
+  CF -->|forwards| WEB[Web Tier]
+  WEB -.-> CW[CloudWatch]
+  subgraph VPC
+    WEB
+  end`}</pre>
+                    <p>
+                      Auto-detected from the <code>flowchart</code>/<code>graph</code> header
+                      (which also sets the direction). Node shapes, edge labels,{" "}
+                      <code>&amp;</code> fan-outs and <code>subgraph … end</code> are supported.
+                      Note: in Mermaid <code>--&gt;</code> means a <em>solid</em> arrow.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>8 · Colors &amp; styles</h4>
+                    <pre>{`A -> B [red]                 one line's arrows
+A -> B : label [color: blue] Eraser-style
+A -> B [#ff8800]             any hex`}</pre>
+                    <p>
+                      Named colors: red, orange, amber, yellow, green, teal, cyan, blue, indigo,
+                      violet, purple, pink, gray, black. Global controls above the Generate
+                      button: <strong>Arrows</strong> (default color), <strong>Style</strong>{" "}
+                      (smooth / straight / curved / step), <strong>Line</strong> (solid / dashed /
+                      dotted), <strong>Boxes</strong> (border color of boxed nodes). Click any
+                      icon once to put a box around it — arrows anchor to the icon normally, or to
+                      the box when boxed.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>9 · Untangling big diagrams</h4>
+                    <p>
+                      Layout is automatic (ELK — the engine class used by professional tools):
+                      nested containers, arrows routed around nodes, labels placed on their own
+                      lanes. For diagrams with many arrows: select a node to{" "}
+                      <strong>spotlight only its connections</strong>, click an arrow to isolate
+                      it, or use the <strong>Flows</strong> legend (top-left, appears when arrows
+                      have multiple colors) to show one colored flow at a time. Exporting while
+                      focused captures exactly that view — handy for per-flow documentation.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>10 · Canvas &amp; export</h4>
+                    <p>
+                      Clicking any node or arrow highlights its line in the Builder text. Drag
+                      nodes to fine-tune (snap-to-grid); Shift-click or Shift-drag selects several
+                      for the align/distribute toolbar. Connection dots appear only on hover and
+                      never in exports. Toggle dark mode in the header — icons and arrows adapt
+                      automatically. <strong>Download PNG</strong> exports exactly what you see.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4>11 · Comments</h4>
+                    <pre>{`# native comment
+// Eraser-style comment
+%% Mermaid comment`}</pre>
+                  </div>
+                </div>
+              </ScrollArea>
+            </TabsContent>
+          </Tabs>
+        </aside>
+
+        <main className="min-w-0 flex-1">
+          <ReactFlowProvider>
+            <DiagramCanvas
+              nodes={nodes}
+              edges={edges}
+              fitTrigger={fitTrigger}
+              edgeOptions={manualEdgeOptions}
+              onNodesChange={(updater) => setNodes(updater)}
+              onEdgesChange={(updater) => setEdges(updater)}
+              onSelectLine={highlightLine}
+              onManualChange={handleManualChange}
+            />
+          </ReactFlowProvider>
+        </main>
+      </div>
+    </div>
+  );
+}
