@@ -1,8 +1,8 @@
-# Luminary Diagrams
+# Lumagram
 
 **Architecture diagrams from text, drawing, or AI — downloadable as clean PNGs.**
 
-Live: **https://diagram-creator-alpha.vercel.app** · A product of [Luminary](https://luminary-dev.xyz), a full-service digital studio.
+Live: **https://lumagram.vercel.app** · A product of [Luminary](https://luminary-dev.xyz), a full-service digital studio.
 
 Describe a system in a few lines of text (three dialects supported), draw it with the mouse, or let an AI write the diagram for you — then fine-tune on the canvas and export exactly what you see.
 

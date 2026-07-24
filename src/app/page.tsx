@@ -467,7 +467,7 @@ export default function Home() {
           Luminary<span className="text-primary">.</span>
         </a>
         <span className="h-4 w-px bg-border" />
-        <h1 className="text-sm font-semibold">Diagrams</h1>
+        <h1 className="text-sm font-semibold">Lumagram</h1>
         <Button
           variant="ghost"
           size="icon"
@@ -1034,7 +1034,7 @@ A -> B [#ff8800]             any hex`}</pre>
           <span className="font-extrabold tracking-[-0.04em] text-foreground">
             Luminary<span className="text-primary">.</span>
           </span>{" "}
-          — Diagrams is a product of{" "}
+          — Lumagram is a product of{" "}
           <a
             href="https://luminary-dev.xyz"
             target="_blank"
