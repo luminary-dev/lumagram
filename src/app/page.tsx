@@ -35,7 +35,8 @@ import {
 const CATALOG_TOTAL = CATALOG.length;
 
 const EXAMPLES: Record<string, string> = {
-  "AWS three-tier VPC": `Users -> Route 53
+  "AWS three-tier (start here)": `title Three-Tier Web Platform
+Users -> Route 53
 region us-east-1 {
   vpc Production VPC {
     subnet Public Subnet {
@@ -49,47 +50,90 @@ region us-east-1 {
     }
   }
 }
-Route 53 -> ALB -> Web Tier (ec2)
-Web Tier (ec2) -> RDS
-Web Tier (ec2) <-> ElastiCache
-Web Tier (ec2) --> CloudWatch : logs`,
-  "Serverless API": `Users -> CloudFront -> API Gateway -> Checkout (lambda) -> DynamoDB
-API Gateway -> Cognito : auth
-Checkout (lambda) --> CloudWatch : logs
-Checkout (lambda) -> SQS -> Worker (lambda) -> S3`,
-  "Multi-cloud + SaaS": `Mobile App (mobile) -> Cloudflare -> API Gateway
-API Gateway -> Auth0 : login
-API Gateway -> Orders (cloud run) -> Firestore
-Orders (cloud run) -> Stripe : payment
-Orders (cloud run) --> Datadog : traces
-GitHub -> GitHub Actions -> Orders (cloud run) : deploy`,
-  "AI / RAG pipeline": `title RAG Chat Platform
+Route 53 -> ALB -> Web Tier (ec2) : traffic
+Web Tier (ec2) -> RDS : queries
+Web Tier (ec2) <-> ElastiCache : cache
+Web Tier (ec2) --> CloudWatch : logs
+Web Tier (ec2) ..> SES : password emails
+NAT Gateway -> Internet Gateway`,
+
+  "Secure SFTP (Eraser style)": `title Enterprise SFTP with Okta SSO
+Operator [icon: user]
+Okta [icon: okta, label: "Okta (SSO)"]
+GitHub Actions [icon: github-actions] {
+  Runner [icon: python, label: "Runner (main.py + boto3)"]
+}
+AWS account [icon: aws, label: "DevOps Account"] {
+  OIDC Role [icon: aws-iam, label: "OIDC Role (least privilege)"]
+  WAF [icon: aws-waf, label: "WAF (Regional ACL)"]
+  Transfer SFTP [icon: aws-transfer-family]
+  Credentials DB [icon: aws-dynamodb, label: "DynamoDB (PBKDF2 hashes)"]
+  Files [icon: aws-s3, label: "S3 (per-user dirs)"]
+}
+Operator > Runner: 1. dispatch workflow [color: Red]
+Runner > OIDC Role: 2. assume role (OIDC) [color: Red]
+OIDC Role > Credentials DB, Files: 3. scoped access [color: Blue]
+Operator > WAF: sftp.example.com [color: Green]
+WAF > Transfer SFTP: inspected traffic [color: Green]
+Transfer SFTP > Okta: verify group membership [color: Green]
+Transfer SFTP > Files: per-user directory [color: Green]
+Runner --> CloudWatch : audit logs [gray]`,
+
+  "AI / RAG platform": `title RAG Chat Platform
 Users -> Chat UI (nextjs) -> API (fastapi)
 API (fastapi) -> Auth (clerk) : login
-API (fastapi) -> Claude : generate
-API (fastapi) -> Embeddings (openai)
-Embeddings (openai) -> Pinecone : store vectors
-API (fastapi) -> Pinecone : similarity search
+API (fastapi) -> Claude : generate [orange]
+API (fastapi) -> Guardrails (huggingface) : moderation [orange]
+API (fastapi) -> Embeddings (openai) [violet]
+Embeddings (openai) -> Pinecone : store vectors [violet]
+API (fastapi) -> Pinecone : similarity search [violet]
 group Data Pipeline {
   Docs (s3) -> Airflow -> Chunker (python)
   Chunker (python) -> Pinecone
 }
 API (fastapi) --> LangSmith (langchain) : traces
-API (fastapi) -> Redis : cache`,
-  "Kubernetes platform": `Users -> Cloudflare -> Ingress (nginx)
-cluster EKS Cluster {
-  Ingress (nginx)
-  API (nodejs)
-  Frontend (react)
+API (fastapi) <-> Redis : session cache
+Evals (wandb) ..> Claude : quality checks`,
+
+  "CI/CD flow (Mermaid)": `flowchart LR
+  DEV[Developer] -->|push| GH[GitHub]
+  GH -->|trigger| CI[GitHub Actions]
+  CI --> BUILD[Docker] & TEST[Jest]
+  BUILD -->|image| REG[Container Registry]
+  TEST -.->|coverage| COV[Codecov]
+  REG -->|deploy| APP1
+  APP1 -->|approve| APP2
+  subgraph Staging
+    APP1[Cloud Run]
+  end
+  subgraph Production
+    APP2[Kubernetes]
+  end
+  APP2 -.->|metrics| MON[Grafana]`,
+
+  "Multi-cloud DR": `title Multi-Cloud Disaster Recovery
+Users -> Cloudflare : anycast DNS
+cloud AWS Primary {
+  ALB -> App (ecs) -> Aurora
+  App (ecs) <-> Redis
 }
-Ingress (nginx) -> Frontend (react) -> API (nodejs)
-API (nodejs) -> PostgreSQL
-API (nodejs) <-> Redis
-API (nodejs) --> Prometheus : metrics
-Prometheus -> Grafana`,
+cloud Azure Standby {
+  App Gateway (application gateway) -> Standby App (azure vm) -> Azure SQL
+}
+cloud GCP Analytics {
+  BigQuery
+  Looker (looker studio) [icon: gcp-looker]
+}
+Cloudflare -> ALB : active [green]
+Cloudflare ..> App Gateway (application gateway) : failover [red]
+Aurora <-> Azure SQL : replication [violet]
+Aurora --> BigQuery : nightly export [blue]
+BigQuery -> Looker (looker studio) [blue]
+App (ecs) -> Vault : secrets
+Site VPN (site to site vpn) <-> App Gateway (application gateway) : private link`,
 };
 
-const DEFAULT_EXAMPLE = "AWS three-tier VPC";
+const DEFAULT_EXAMPLE = "AWS three-tier (start here)";
 
 const AI_PROMPT = `You are writing input for a diagram-as-code tool. Output ONLY the diagram text — no explanations, no code fences.
 
