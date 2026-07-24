@@ -155,3 +155,37 @@
 .react-flow__edgelabel-renderer {
   z-index: 5;
 }
+
+/* React Flow zoom/fit controls: theme-aware (RF ships white-only styles) */
+.react-flow__controls {
+  box-shadow: none !important;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.react-flow__controls-button {
+  background: var(--card) !important;
+  border-bottom: 1px solid var(--border) !important;
+  color: var(--foreground) !important;
+  width: 28px;
+  height: 28px;
+}
+.react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
+.react-flow__controls-button:hover {
+  background: var(--accent) !important;
+}
+.react-flow__controls-button svg {
+  fill: var(--foreground) !important;
+  max-width: 12px;
+  max-height: 12px;
+}
+
+/* MiniMap surface follows the theme */
+.react-flow__minimap {
+  background: var(--card) !important;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}

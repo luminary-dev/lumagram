@@ -62,6 +62,19 @@ API Gateway -> Orders (cloud run) -> Firestore
 Orders (cloud run) -> Stripe : payment
 Orders (cloud run) --> Datadog : traces
 GitHub -> GitHub Actions -> Orders (cloud run) : deploy`,
+  "AI / RAG pipeline": `title RAG Chat Platform
+Users -> Chat UI (nextjs) -> API (fastapi)
+API (fastapi) -> Auth (clerk) : login
+API (fastapi) -> Claude : generate
+API (fastapi) -> Embeddings (openai)
+Embeddings (openai) -> Pinecone : store vectors
+API (fastapi) -> Pinecone : similarity search
+group Data Pipeline {
+  Docs (s3) -> Airflow -> Chunker (python)
+  Chunker (python) -> Pinecone
+}
+API (fastapi) --> LangSmith (langchain) : traces
+API (fastapi) -> Redis : cache`,
   "Kubernetes platform": `Users -> Cloudflare -> Ingress (nginx)
 cluster EKS Cluster {
   Ingress (nginx)
@@ -395,7 +408,7 @@ export default function Home() {
   );
 
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground">
+    <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
         <a
           href="https://luminary-dev.xyz"
@@ -418,8 +431,8 @@ export default function Home() {
         </Button>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[400px] shrink-0 flex-col border-r border-border">
+      <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
+        <aside className="flex h-[45%] min-h-0 w-full shrink-0 flex-col border-t border-border lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-r">
           <Tabs
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as string)}
@@ -475,7 +488,7 @@ export default function Home() {
                 onChange={(e) => setText(e.target.value)}
                 spellCheck={false}
                 placeholder={"Users -> CloudFront -> ALB -> EC2 -> RDS"}
-                className="min-h-44 flex-1 resize-none font-mono text-xs leading-relaxed"
+                className="min-h-24 flex-1 resize-none font-mono text-xs leading-relaxed lg:min-h-44"
                 onKeyDown={(e) => {
                   if ((e.metaKey || e.ctrlKey) && e.key === "Enter") generate(text);
                 }}
@@ -949,7 +962,7 @@ A -> B [#ff8800]             any hex`}</pre>
           >
             Luminary
           </a>
-          , a full-service digital studio.
+          <span className="hidden sm:inline">, a full-service digital studio</span>.
         </p>
         <a
           href="https://luminary-dev.xyz"

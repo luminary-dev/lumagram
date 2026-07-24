@@ -16,9 +16,23 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Luminary Diagrams",
+  metadataBase: new URL("https://diagram-creator-alpha.vercel.app"),
+  title: "Luminary Diagrams — architecture diagrams from text, drawing, or AI",
   description:
-    "Describe your architecture in text — or draw it — and download a clean diagram. A product by Luminary.",
+    "Describe your architecture in text — or draw it — and download a clean diagram. 7,900+ AWS, Azure, GCP, dev-tool and SaaS icons. A product by Luminary.",
+  openGraph: {
+    title: "Luminary Diagrams",
+    description:
+      "Architecture diagrams from text, drawing, or AI — with 7,900+ cloud and dev icons. A product by Luminary.",
+    url: "https://diagram-creator-alpha.vercel.app",
+    siteName: "Luminary Diagrams",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Luminary Diagrams",
+    description: "Architecture diagrams from text, drawing, or AI.",
+  },
 };
 
 export default function RootLayout({

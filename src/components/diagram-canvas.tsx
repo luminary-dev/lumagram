@@ -586,7 +586,13 @@ export function DiagramCanvas({
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
       <Controls showInteractive={false} />
-      <MiniMap pannable zoomable className="!bg-card" nodeColor="#d4d4d8" maskColor="rgba(244,244,245,0.6)" />
+      <MiniMap
+        pannable
+        zoomable
+        className="!hidden md:!block"
+        nodeColor={resolvedTheme === "dark" ? "#3f3f46" : "#d4d4d8"}
+        maskColor={resolvedTheme === "dark" ? "rgba(11,11,13,0.65)" : "rgba(244,244,245,0.6)"}
+      />
       <Panel position="top-right">
         <ExportButton />
       </Panel>

@@ -1,75 +1,85 @@
-# Cloud Diagram Creator
+# Luminary Diagrams
 
-Describe your architecture in plain text and get a cloud architecture diagram you can download as a PNG. Covers **AWS, Azure, and Google Cloud in full**, plus dev tools, databases, git/CI, auth providers, socials, thousands of third-party brands, and general diagram shapes — 7,900+ icons total.
+**Architecture diagrams from text, drawing, or AI — downloadable as clean PNGs.**
 
-Built with Next.js (App Router), shadcn/ui, Poppins, React Flow (`@xyflow/react`), ELK layered auto-layout (elkjs, with dagre fallback) for hierarchy-aware node placement and collision-avoiding orthogonal edge routing, and `html-to-image` for PNG export.
+Live: **https://diagram-creator-alpha.vercel.app** · A product of [Luminary](https://luminary-dev.xyz), a full-service digital studio.
+
+Describe a system in a few lines of text (three dialects supported), draw it with the mouse, or let an AI write the diagram for you — then fine-tune on the canvas and export exactly what you see.
+
+## Features
+
+- **Three input languages, auto-detected and mixable**
+  - Native arrow syntax: `Users -> ALB -> EC2 : traffic`, `-->` dashed, `..>` dotted, `<->` bidirectional, fan-outs
+  - Eraser.io dialect: `Node [icon: aws-ec2, color: red, label: "…"]`, `A > B: label`, `title …`
+  - Mermaid flowcharts: `flowchart LR`, node shapes, `subgraph … end`, `-.->`
+- **7,900+ icons** — every official AWS (current release), Azure, and Google Cloud service; databases; AI/ML (OpenAI, Claude, Gemini, PyTorch, HuggingFace, vector DBs); frontend frameworks; auth & security; git/CI; protocol servers (SFTP, SMTP, VPN, SSH); SaaS brands; and generic shapes — searchable with provider and AI filters
+- **Smart layout** — ELK layered engine: hierarchy-aware nested groups (VPC/subnet/region/az/account/cluster/sg), collision-avoiding orthogonal edge routing, inline label placement; dagre fallback
+- **Visual editing with two-way code sync** — drag icons from the palette, draw arrows between nodes, double-click/right-click a label to rename or an icon to swap it, Backspace to delete; every edit rewrites the text (toggleable)
+- **Readable at scale** — flow-color legend to isolate one flow, node spotlight, edge isolation, draggable edge labels that reroute arrows, alignment/distribution toolbar, step numbering
+- **Styling controls** — arrow color/shape/line-style, box colors, per-line `[color]` overrides, light/dark themes (icons adapt automatically)
+- **PNG export** of exactly what's on canvas — no watermarks, no connection dots
+- **AI-assisted authoring** — a copy-ready prompt (Guide tab) teaches ChatGPT/Claude/Gemini the syntax so their output pastes straight in
+- **Responsive** — side-by-side on desktop, stacked canvas-over-editor on tablet and mobile
 
 ## Getting started
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev        # http://localhost:3000
+pnpm build      # production build
 ```
 
-Open http://localhost:3000.
+The in-app **Guide** tab is the full manual: quick start, visual editing, the AI prompt, all three syntaxes, groups, colors, and large-diagram tools.
 
-## Diagram language
-
-One statement per line; hit **Generate diagram** (or ⌘/Ctrl+Enter):
+## Syntax at a glance
 
 ```
-Users -> Route 53 [gray]
+title My Platform
+Users -> Route 53
 region us-east-1 {
-  vpc Production VPC {
-    subnet Public Subnet {
-      ALB
-    }
-    subnet Private Subnet {
-      Web Tier (ec2)
+  vpc Production {
+    subnet Private {
+      Web (ec2)
       RDS
     }
   }
 }
-Route 53 -> ALB -> Web Tier (ec2) [blue]
-Web Tier (ec2) -> RDS [green]
-Web Tier (ec2) --> CloudWatch : logs [violet]
+Route 53 -> Web (ec2) : traffic
+Web (ec2) --> CloudWatch : logs [gray]
 ```
 
 | Syntax | Meaning |
 | --- | --- |
-| `A -> B -> C` | Connect services; every edge gets a step number in written order |
-| `A --> B` | Dashed connection |
-| `A <-> B` | Bidirectional connection |
-| `A -> B : label` | Label the connection(s) on that line |
-| `A -> B [red]` / `[#ff8800]` | Per-line arrow color override — arrows default to black (changeable via the Arrow color option) |
-| `Checkout (lambda)` | Custom node name with an explicit service type |
-| `vpc Prod { … }` | Nest resources in containers: `vpc`, `subnet`, `region`, `az`, `account`, `cloud`, `cluster`, `sg`, `group` (nestable) |
-| `# comment` or `// comment` | Ignored |
-| `A > B: label` | Eraser-style syntax also works: `>` connectors, labels after the target |
-| `Node [icon: github-actions]` | Explicit icon attribute; `[icon: x, color: red]` also tints the node |
-| `A > B, C, D` | Fan-out: connects A to each target |
-| `A ..> B` | Dotted connection |
-| Mermaid flowcharts | `flowchart LR`, `A[Label] --> B`, `-.->` dotted, `-->|label|`, `subgraph … end` — auto-detected |
+| `A -> B : label` | Arrow with optional label (steps numbered in written order) |
+| `A --> B` / `A ..> B` / `A <-> B` | Dashed / dotted / bidirectional |
+| `A > B, C, D` | Eraser-style fan-out |
+| `Name (service)` / `Name [icon: x]` | Icon by type / explicit icon; `[color: red]` tints the node |
+| `vpc Prod { … }` | Nestable groups: vpc, subnet, region, az, account, cloud, cluster, sg, group |
+| `A -> B [red]` / `[#ff8800]` | Arrow color for one line |
+| `flowchart LR` … | Mermaid input, auto-detected |
+| `#`, `//`, `%%` | Comments |
 
-Names are fuzzy-matched across all providers and thousands of aliases (`alb`, `cosmos db`, `gke`, `postgres`, `github actions`, `auth0`, `stripe`, …). Unknown names fall back to a generic icon with a warning.
+## Architecture
 
-Canvas: drag nodes to fine-tune (snap-to-grid), Shift-click or Shift-drag to select several nodes and use the alignment/distribution toolbar, toggle workflow step numbers (off by default), pick the default arrow color (black) and arrow style (smooth/straight/curved/step), click any icon to add or remove a box around it (arrows anchor to the icon by default, or to the box when boxed), switch layout direction, then **Download PNG**. The Icons tab has search plus filters (AI / AWS / Azure / GCP / General / Dev / Brands) with Show-more pagination over the full catalog; the AI filter surfaces OpenAI, Claude, Gemini, Copilot, Mistral, Ollama, and every cloud AI/ML service.
+| Module | Role |
+| --- | --- |
+| `src/lib/parser.ts` | One parser for all three dialects → nodes/groups/edges with source-line tracking |
+| `src/lib/catalog.ts` | Icon catalog: curated aliases + generated manifest, fuzzy resolution, search, AI filter, dark-variant swap |
+| `src/lib/elk-layout.ts` | ELK layered layout (compound groups, orthogonal routed edges, label placement) |
+| `src/lib/layout.ts` | dagre fallback + handle fan-out |
+| `src/lib/serialize.ts` | Canvas → DSL (powers two-way sync and Capture) |
+| `src/components/diagram-canvas.tsx` | React Flow canvas: focus tools, alignment, drag-drop, inline editors, icon picker, export |
+| `public/graphics/` | All 7,900+ SVGs by provider; `_dark/` holds generated dark-theme variants |
 
-## Graphics assets
+**Icon pipeline** — after adding SVGs under `public/graphics/`:
 
-Everything lives in `public/graphics/`:
+```bash
+node scripts/build-manifest.mjs        # regenerates the searchable manifest
+node scripts/build-dark-variants.mjs   # regenerates dark-mode variants
+```
 
-| Folder | Contents | Source |
-| --- | --- | --- |
-| `aws/` | 770 icons — every architecture service, resource, category, and group icon, current to AWS's April 30 2026 release | official AWS asset package + `aws-icons` npm |
-| `azure/` | 1,278 icons — official Azure Public Service Icons (V21) + Azure docs/Stack/patterns sets | Microsoft / benc-uk icon-collection |
-| `gcp/` | 253 icons — the full official Google Cloud icon set + newer products | Google / gcp-icons npm |
-| `dev/` | 578 icons — languages, frameworks, databases, git/GitHub/GitLab, Cloudflare, k8s… | devicon |
-| `brands/` | 3,452 icons — socials, auth, SaaS, payments, and other third parties (brand-colored) | simple-icons |
-| `general/` + AWS generic resources | 1,600+ icons — actors, devices, shapes, charts, generic diagram elements | AWS resource set + Azure patterns |
-| `arrows/` | solid/dashed/bidirectional line + arrowhead SVGs | authored |
+Icon sources: official AWS asset package, Microsoft Azure icon sets, Google Cloud icons, devicon, simple-icons (brand-colored), gilbarbara/logos.
 
-Regenerate the searchable manifest after adding icons: `node scripts/build-manifest.mjs`.
-Key modules: catalog/aliases in `src/lib/catalog.ts`, DSL parser in `src/lib/parser.ts`, nested ELK layout in `src/lib/elk-layout.ts` (dagre fallback in `src/lib/layout.ts`).
+## License
 
-The header has a light/dark mode toggle; the default black arrows automatically flip to light in dark mode.
+MIT © [Luminary](https://luminary-dev.xyz) — see [LICENSE](LICENSE). Icon assets remain property of their respective owners.
