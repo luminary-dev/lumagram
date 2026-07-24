@@ -28,6 +28,7 @@ import {
   CATALOG,
   PROVIDER_LABELS,
   PROVIDER_FILTERS,
+  CATEGORY_FILTERS,
   type CatalogEntry,
 } from "@/lib/catalog";
 
@@ -221,6 +222,7 @@ export default function Home() {
   const [fitTrigger, setFitTrigger] = useState(0);
   const [query, setQuery] = useState("");
   const [providerFilter, setProviderFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeTab, setActiveTab] = useState("builder");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -320,13 +322,15 @@ export default function Home() {
   }, [resolvedTheme, mounted]);
 
   const [iconLimit, setIconLimit] = useState(200);
-  useEffect(() => setIconLimit(200), [query, providerFilter]);
+  useEffect(() => setIconLimit(200), [query, providerFilter, categoryFilter]);
 
   const { entries: searchResults, total: searchTotal } = useMemo(() => {
-    if (query.trim() || providerFilter !== "all") return searchCatalog(query, iconLimit, providerFilter);
+    if (query.trim() || providerFilter !== "all" || categoryFilter !== "all") {
+      return searchCatalog(query, iconLimit, providerFilter, categoryFilter);
+    }
     const featured = featuredEntries();
     return { entries: featured, total: featured.length };
-  }, [query, providerFilter, iconLimit]);
+  }, [query, providerFilter, categoryFilter, iconLimit]);
 
   const groupedResults = useMemo(() => {
     const groups = new Map<string, CatalogEntry[]>();
@@ -648,7 +652,10 @@ export default function Home() {
                     className="pl-8"
                   />
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="pr-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Provider
+                  </span>
                   {PROVIDER_FILTERS.map((p) => (
                     <button
                       key={p}
@@ -664,11 +671,41 @@ export default function Home() {
                     </button>
                   ))}
                 </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="pr-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Type
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter("all")}
+                    className={
+                      categoryFilter === "all"
+                        ? "rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
+                        : "rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-accent"
+                    }
+                  >
+                    All
+                  </button>
+                  {CATEGORY_FILTERS.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setCategoryFilter((cur) => (cur === c.key ? "all" : c.key))}
+                      className={
+                        categoryFilter === c.key
+                          ? "rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
+                          : "rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-accent"
+                      }
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-4 p-4">
                   <p className="text-[11px] text-muted-foreground">
-                    {query.trim() || providerFilter !== "all"
+                    {query.trim() || providerFilter !== "all" || categoryFilter !== "all"
                       ? `Showing ${searchResults.length.toLocaleString()} of ${searchTotal.toLocaleString()} icons`
                       : `Popular icons — search or pick a filter to browse all ${CATALOG_TOTAL.toLocaleString()}`}
                   </p>

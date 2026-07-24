@@ -349,19 +349,16 @@ export function resolveService(raw: string): CatalogEntry | undefined {
   return best;
 }
 
-/** Substring search over labels for the palette, optionally provider-scoped. */
+/** Substring search over labels for the palette, scoped by provider and type. */
 export function searchCatalog(
   query: string,
   limit = 200,
   provider = "all",
+  category = "all",
 ): { entries: CatalogEntry[]; total: number } {
   const q = query.trim().toLowerCase();
-  const scoped =
-    provider === "all"
-      ? ENTRIES
-      : provider === "ai"
-        ? ENTRIES.filter(isAIEntry)
-        : ENTRIES.filter((e) => e.provider === provider);
+  let scoped = provider === "all" ? ENTRIES : ENTRIES.filter((e) => e.provider === provider);
+  if (category !== "all") scoped = scoped.filter((e) => entryMatchesCategory(e, category));
   if (!q) return { entries: scoped.slice(0, limit), total: scoped.length };
   const starts: CatalogEntry[] = [];
   const contains: CatalogEntry[] = [];
@@ -384,11 +381,89 @@ export const PROVIDER_LABELS: Record<string, string> = {
   dev: "Dev Tools",
   brands: "Brands & SaaS",
 };
-export const PROVIDER_FILTERS = ["all", "ai", "aws", "azure", "gcp", "general", "dev", "brands"] as const;
+export const PROVIDER_FILTERS = ["all", "aws", "azure", "gcp", "general", "dev", "brands"] as const;
 
 // Cross-provider AI lens: OpenAI/Claude/Gemini-style brands plus each cloud's AI/ML services.
-const AI_RE = /openai|claude|anthropic|gemini|copilot|hugging ?face|mistral|deepseek|perplexity|ollama|midjourney|stability|langchain|llama|groq|cohere|nvidia|qwen|kimi|bedrock|sagemaker|vertex|automl|dialogflow|cognitive|bot service|machine learning|artificial intelligence|neural|deep ?learning|genai|generative|chatgpt|gpt|augmented ai|comprehend|rekognition|polly|textract|transcribe|translate|lex\b|kendra|personalize|forecast|deepracer|openrouter|replicate|\bai\b|\bml\b/i;
+const AI_RE = /openai|claude|anthropic|gemini|copilot|hugging ?face|mistral|deepseek|perplexity|ollama|midjourney|stability|langchain|llama|groq|cohere|nvidia|qwen|kimi|bedrock|sagemaker|vertex|automl|dialogflow|cognitive|bot service|machine learning|artificial intelligence|neural|deep ?learning|genai|generative|chatgpt|gpt|augmented ai|comprehend|rekognition|polly|textract|transcribe|translate|lex\b|kendra|personalize|forecast|deepracer|openrouter|replicate|pytorch|tensorflow|keras|jupyter|mlflow|kubeflow|pinecone|qdrant|milvus|chroma|\bai\b|\bml\b/i;
 export const isAIEntry = (e: CatalogEntry) => AI_RE.test(e.label);
+
+/** Cross-provider type lenses for the palette — matched against label + category. */
+export const CATEGORY_FILTERS: Array<{ key: string; label: string; re: RegExp }> = [
+  { key: "ai", label: "AI / ML", re: AI_RE },
+  {
+    key: "database",
+    label: "Databases",
+    re: /postgres|mysql|maria ?db|mongo|redis|sqlite|cassandra|clickhouse|dynamo|cosmos|firestore|bigtable|spanner|neo4j|influx|couch|duckdb|oracle|\bsql\b|database|\bdb\b|\brds\b|aurora|elasticache|memcached|snowflake|redshift|bigquery|planetscale|supabase|prisma|drizzle|documentdb|timestream|neptune|memorystore|alloydb/i,
+  },
+  {
+    key: "compute",
+    label: "Compute",
+    re: /\bec2\b|lambda|function|compute|virtual machine|\bvms?\b|fargate|\bbatch\b|app service|cloud run|beanstalk|lightsail|app engine|server(?!less framework)|instance|autoscal|parallel/i,
+  },
+  {
+    key: "containers",
+    label: "Containers",
+    re: /kubernetes|\bk8s\b|docker|container|\becs\b|\beks\b|\baks\b|\bgke\b|helm|istio|openshift|rancher|podman|registry|anthos|nomad/i,
+  },
+  {
+    key: "network",
+    label: "Networking",
+    re: /\bvpc\b|vnet|\bdns\b|route ?53|load balanc|\bcdn\b|cloudfront|gateway|vpn|subnet|network|traffic|proxy|nginx|envoy|front door|express ?route|direct connect|peering|\belb\b|\balb\b|interconnect/i,
+  },
+  {
+    key: "storage",
+    label: "Storage",
+    re: /\bs3\b|storage|bucket|blob|\befs\b|\bebs\b|disk|file(?! ?maker)|backup|glacier|archive|minio|\bfsx\b|snapshot|netapp|filestore/i,
+  },
+  {
+    key: "security",
+    label: "Auth & Security",
+    re: /\bauth|iam\b|identity|cognito|okta|clerk|keycloak|oauth|openid|\bsso\b|\bjwt\b|security|secret|vault|\bkms\b|encrypt|certificate|shield|guard ?duty|detective|inspector|snyk|firewall|\bwaf\b|sentinel|defender|entra|active directory|macie|1password|bitwarden|wireguard|tailscale|lets ?encrypt/i,
+  },
+  {
+    key: "messaging",
+    label: "Messaging & Events",
+    re: /queue|\bsqs\b|\bsns\b|kafka|rabbit|pulsar|\bnats\b|event|pub ?sub|service bus|kinesis|stream|\bmq\b|celery|firehose|eventbridge|notification/i,
+  },
+  {
+    key: "devops",
+    label: "DevOps & CI",
+    re: /github|gitlab|\bgit\b|bitbucket|jenkins|circleci|travis|pipeline|codebuild|codedeploy|codecommit|actions|argo|terraform|ansible|puppet|chef|cloudformation|pulumi|devops|deploy|vercel|netlify|heroku|artifact/i,
+  },
+  {
+    key: "monitoring",
+    label: "Monitoring",
+    re: /cloudwatch|monitor|grafana|prometheus|datadog|sentry|\blogs?\b|trace|alarm|observab|new ?relic|splunk|elastic|opentelemetry|pagerduty|uptime|health|x-?ray|application insights/i,
+  },
+  {
+    key: "frontend",
+    label: "Frontend & Mobile",
+    re: /react|vue|angular|svelte|next ?js|nuxt|vite|tailwind|astro|remix|flutter|swift|kotlin|android|\bios\b|electron|mobile|amplify|expo|ionic|html|css|javascript|typescript/i,
+  },
+  {
+    key: "analytics",
+    label: "Analytics & Data",
+    re: /athena|glue|\bemr\b|databricks|spark|hadoop|airflow|dataflow|dataproc|bigquery|redshift|analytics|quicksight|tableau|looker|power ?bi|\betl\b|warehouse|data ?(lake|set|hub|brew|sync)|synapse|fabric|metabase/i,
+  },
+  {
+    key: "social",
+    label: "Social & Comms",
+    re: /twitter|\bx\b|facebook|instagram|linkedin|youtube|tiktok|discord|slack|telegram|whatsapp|teams|zoom|gmail|mail|\bses\b|sendgrid|twilio|intercom|messenger|reddit|snapchat|chime/i,
+  },
+  {
+    key: "payments",
+    label: "Payments",
+    re: /stripe|paypal|payment|billing|checkout|square|razorpay|wise\b|visa|mastercard|amex|klarna|shopify|commerce|invoice/i,
+  },
+];
+
+const categoryByKey = new Map(CATEGORY_FILTERS.map((c) => [c.key, c]));
+export function entryMatchesCategory(e: CatalogEntry, key: string): boolean {
+  if (key === "all") return true;
+  const cat = categoryByKey.get(key);
+  if (!cat) return true;
+  return cat.re.test(e.label) || cat.re.test(e.category);
+}
 export const FALLBACK_ICON = "/graphics/aws/resource/Server.svg";
 
 // Icons that are entirely dark-colored have light variants under /graphics/_dark
