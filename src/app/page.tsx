@@ -36,7 +36,7 @@ const CATALOG_TOTAL = CATALOG.length;
 
 const EXAMPLES: Record<string, string> = {
   "AWS three-tier (start here)": `title Three-Tier Web Platform
-Users -> Route 53
+Users -> Route 53 : resolve DNS
 region us-east-1 {
   vpc Production VPC {
     subnet Public Subnet {
@@ -50,12 +50,13 @@ region us-east-1 {
     }
   }
 }
-Route 53 -> ALB -> Web Tier (ec2) : traffic
-Web Tier (ec2) -> RDS : queries
-Web Tier (ec2) <-> ElastiCache : cache
-Web Tier (ec2) --> CloudWatch : logs
+Route 53 -> ALB : route traffic
+ALB -> Web Tier (ec2) : forward requests
+Web Tier (ec2) -> RDS : read / write
+Web Tier (ec2) <-> ElastiCache : hot cache
+Web Tier (ec2) --> CloudWatch : logs & metrics
 Web Tier (ec2) ..> SES : password emails
-NAT Gateway -> Internet Gateway`,
+NAT Gateway -> Internet Gateway : outbound egress`,
 
   "Secure SFTP (Eraser style)": `title Enterprise SFTP with Okta SSO
 Operator [icon: user]
@@ -80,60 +81,62 @@ Transfer SFTP > Files: per-user directory [color: Green]
 Runner --> CloudWatch : audit logs [gray]`,
 
   "AI / RAG platform": `title RAG Chat Platform
-Users -> Chat UI (nextjs) -> API (fastapi)
-API (fastapi) -> Auth (clerk) : login
-API (fastapi) -> Claude : generate [orange]
-API (fastapi) -> Guardrails (huggingface) : moderation [orange]
-API (fastapi) -> Embeddings (openai) [violet]
+Users -> Chat UI (nextjs) : chat message
+Chat UI (nextjs) -> API (fastapi) : REST call
+API (fastapi) -> Auth (clerk) : verify session
+API (fastapi) -> Claude : generate answer [orange]
+API (fastapi) -> Guardrails (huggingface) : moderate output [orange]
+API (fastapi) -> Embeddings (openai) : embed query [violet]
 Embeddings (openai) -> Pinecone : store vectors [violet]
 API (fastapi) -> Pinecone : similarity search [violet]
 group Data Pipeline {
-  Docs (s3) -> Airflow -> Chunker (python)
-  Chunker (python) -> Pinecone
+  Docs (s3) -> Airflow : nightly sync
+  Airflow -> Chunker (python) : chunk & clean
+  Chunker (python) -> Pinecone : upsert vectors
 }
 API (fastapi) --> LangSmith (langchain) : traces
 API (fastapi) <-> Redis : session cache
 Evals (wandb) ..> Claude : quality checks`,
 
   "CI/CD flow (Mermaid)": `flowchart LR
-  DEV[Developer] -->|push| GH[GitHub]
-  GH -->|trigger| CI[GitHub Actions]
-  CI --> BUILD[Docker] & TEST[Jest]
-  BUILD -->|image| REG[Container Registry]
-  TEST -.->|coverage| COV[Codecov]
+  DEV[Developer] -->|git push| GH[GitHub]
+  GH -->|webhook| CI[GitHub Actions]
+  CI -->|run jobs| BUILD[Docker] & TEST[Jest]
+  BUILD -->|push image| REG[Container Registry]
+  TEST -.->|coverage report| COV[Codecov]
   REG -->|deploy| APP1
-  APP1 -->|approve| APP2
+  APP1 -->|manual approve| APP2
   subgraph Staging
     APP1[Cloud Run]
   end
   subgraph Production
     APP2[Kubernetes]
   end
-  APP2 -.->|metrics| MON[Grafana]`,
+  APP2 -.->|metrics & alerts| MON[Grafana]`,
 
   "Multi-cloud DR": `title Multi-Cloud Disaster Recovery
 Users -> Cloudflare : anycast DNS
 cloud AWS Primary {
-  ALB -> App (ecs) -> Aurora
-  App (ecs) <-> Redis
+  ALB -> App (ecs) : distribute load
+  App (ecs) -> Aurora : transactions
+  App (ecs) <-> Redis : sessions
 }
 cloud Azure Standby {
-  App Gateway (application gateway) -> Standby App (azure vm) -> Azure SQL
+  App Gateway (application gateway) -> Standby App (azure vm) : route
+  Standby App (azure vm) -> Azure SQL : queries
 }
 cloud GCP Analytics {
   BigQuery
   Looker (looker studio) [icon: gcp-looker]
 }
-Cloudflare -> ALB : active [green]
-Cloudflare ..> App Gateway (application gateway) : failover [red]
-Aurora <-> Azure SQL : replication [violet]
+Cloudflare -> ALB : active path [green]
+Cloudflare ..> App Gateway (application gateway) : failover path [red]
+Aurora <-> Azure SQL : cross-cloud replication [violet]
 Aurora --> BigQuery : nightly export [blue]
-BigQuery -> Looker (looker studio) [blue]
-App (ecs) -> Vault : secrets
+BigQuery -> Looker (looker studio) : dashboards [blue]
+App (ecs) -> Vault : fetch secrets
 Site VPN (site to site vpn) <-> App Gateway (application gateway) : private link`,
 };
-
-const DEFAULT_EXAMPLE = "AWS three-tier (start here)";
 
 const AI_PROMPT = `You are writing input for a diagram-as-code tool. Output ONLY the diagram text — no explanations, no code fences.
 
@@ -254,7 +257,7 @@ function buildFlow(
 }
 
 export default function Home() {
-  const [text, setText] = useState(EXAMPLES[DEFAULT_EXAMPLE]);
+  const [text, setText] = useState("");
   const [direction, setDirection] = useState<"LR" | "TB">("LR");
   const [showNumbers, setShowNumbers] = useState(false);
   const [arrowColor, setArrowColor] = useState(ARROW_COLORS[0].value);
@@ -350,10 +353,6 @@ export default function Home() {
     },
     [],
   );
-
-  useEffect(() => {
-    generate(EXAMPLES[DEFAULT_EXAMPLE], { silent: true });
-  }, [generate]);
 
   // re-color arrows when the theme flips
   const lastTheme = useRef(resolvedTheme);
@@ -480,7 +479,7 @@ export default function Home() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
-        <aside className="flex h-[45%] min-h-0 w-full shrink-0 flex-col border-t border-border lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-r">
+        <aside className="flex h-[45%] min-h-0 w-full shrink-0 flex-col overflow-hidden border-t border-border lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-r">
           <Tabs
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as string)}
@@ -494,7 +493,7 @@ export default function Home() {
               </TabsList>
             </div>
 
-            <TabsContent value="builder" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+            <TabsContent value="builder" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
               <div className="flex items-center gap-2">
                 <Select
                   onValueChange={(v) => {

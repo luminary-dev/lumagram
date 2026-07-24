@@ -656,6 +656,18 @@ export function DiagramCanvas({
         </Panel>
       )}
       <AutoFit trigger={fitTrigger} />
+      {nodes.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="max-w-sm rounded-xl border border-dashed border-border bg-card/60 px-6 py-5 text-center">
+            <p className="text-sm font-semibold text-foreground">Blank canvas</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Describe your architecture in the Builder and hit{" "}
+              <span className="font-medium text-foreground">Generate</span>, load an example from
+              the dropdown, or drag icons here from the Icons tab and connect them by hand.
+            </p>
+          </div>
+        </div>
+      )}
       {rename && (
         <div
           className="fixed z-50 w-60 rounded-lg border border-border bg-popover p-2 shadow-lg"
