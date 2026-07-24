@@ -16,7 +16,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://lumagram.vercel.app"),
+  metadataBase: new URL("https://lumagram.luminary-dev.xyz"),
   title: "Lumagram — architecture diagrams from text, drawing, or AI",
   description:
     "Describe your architecture in text — or draw it — and download a clean diagram. 7,900+ AWS, Azure, GCP, dev-tool and SaaS icons. A product by Luminary.",
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     title: "Lumagram",
     description:
       "Architecture diagrams from text, drawing, or AI — with 7,900+ cloud and dev icons. A product by Luminary.",
-    url: "https://lumagram.vercel.app",
+    url: "https://lumagram.luminary-dev.xyz",
     siteName: "Lumagram",
     type: "website",
   },

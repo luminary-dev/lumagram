@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 
-**Lumagram** — a diagram-as-code web app (Next.js 16 App Router + React 19 + TypeScript + shadcn/Base UI + Tailwind v4). Users write a small DSL (or Eraser.io / Mermaid syntax), or build visually, and export PNGs. Deployed on Vercel (git-integrated: pushes to `main` auto-deploy production at lumagram.vercel.app).
+**Lumagram** — a diagram-as-code web app (Next.js 16 App Router + React 19 + TypeScript + shadcn/Base UI + Tailwind v4). Users write a small DSL (or Eraser.io / Mermaid syntax), or build visually, and export PNGs. Deployed on Vercel (git-integrated: pushes to `main` auto-deploy production at lumagram.luminary-dev.xyz).
 
 ## Commands
 
