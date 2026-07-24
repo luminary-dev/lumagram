@@ -36,15 +36,9 @@ function fanOffsets(n: number): number[] {
   return Array.from({ length: n }, (_, i) => -span / 2 + (i * span) / (n - 1));
 }
 
-/** AWS service/category icons ship their own colored tile; everything else
- *  (AWS resource line-art, Azure/GCP/dev/brand logos) gets a neutral plate so
- *  all nodes share a consistent silhouette. */
-const hasOwnTile = (icon: string) => /\/aws\/(service|category)\//.test(icon);
-
 function AwsNodeComponent({ data, selected }: NodeProps<AwsNodeType>) {
   const { resolvedTheme } = useTheme();
   const icon = themedIcon(data.icon, resolvedTheme === "dark");
-  const tiled = hasOwnTile(data.icon);
   const boxed = !!data.boxed;
   const handleClass = "!h-1.5 !w-1.5 !border-none !bg-muted-foreground/50";
   const inCount = Math.max(1, data.inCount ?? 1);
@@ -76,20 +70,8 @@ function AwsNodeComponent({ data, selected }: NodeProps<AwsNodeType>) {
         />
       ))}
       {/* html-to-image needs a plain <img>; next/image lazy-loads and can miss the export snapshot */}
-      <span
-        className={cn(
-          "flex h-11 w-11 shrink-0 items-center justify-center",
-          !tiled && "rounded-[10px] border border-border bg-muted p-[6px]",
-        )}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={icon}
-          alt={data.serviceLabel ?? data.label}
-          className={tiled ? "h-11 w-11" : "h-full w-full object-contain"}
-          draggable={false}
-        />
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={icon} alt={data.serviceLabel ?? data.label} className="h-11 w-11" draggable={false} />
       <div className={cn("w-full rounded-md text-center", !boxed && "bg-background/85 px-1")}>
         <p
           className="line-clamp-2 break-words text-xs font-medium leading-tight text-foreground"
