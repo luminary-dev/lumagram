@@ -35,8 +35,9 @@ import {
 const CATALOG_TOTAL = CATALOG.length;
 
 const EXAMPLES: Record<string, string> = {
-  "AWS three-tier (start here)": `title Three-Tier Web Platform
-Users -> Route 53 : resolve DNS
+  "AWS e-commerce platform": `title E-Commerce Web Platform
+Users -> CloudFront : cached content
+Admins (user) -> Route 53 : admin.shop.com
 region us-east-1 {
   vpc Production VPC {
     subnet Public Subnet {
@@ -44,23 +45,34 @@ region us-east-1 {
       NAT Gateway
     }
     subnet Private Subnet {
-      Web Tier (ec2)
+      Web (ec2)
+      Orders API (ecs)
       RDS
       ElastiCache
     }
   }
+  Assets (s3)
+  SQS
+  Email Worker (lambda)
 }
-Route 53 -> ALB : route traffic
-ALB -> Web Tier (ec2) : forward requests
-Web Tier (ec2) -> RDS : read / write
-Web Tier (ec2) <-> ElastiCache : hot cache
-Web Tier (ec2) --> CloudWatch : logs & metrics
-Web Tier (ec2) ..> SES : password emails
+CloudFront -> ALB : dynamic requests
+CloudFront -> Assets (s3) : static assets
+Route 53 -> ALB : resolve & route
+ALB -> Web (ec2) : web traffic
+ALB -> Orders API (ecs) : /api/orders
+Web (ec2) <-> ElastiCache : sessions
+Orders API (ecs) -> RDS : transactions
+Orders API (ecs) -> Stripe : charge card [violet]
+Orders API (ecs) -> SQS : order events [green]
+SQS -> Email Worker (lambda) : consume queue [green]
+Email Worker (lambda) -> SES : send receipts [green]
+Web (ec2) --> CloudWatch : logs & metrics [gray]
+Orders API (ecs) --> CloudWatch : traces [gray]
 NAT Gateway -> Internet Gateway : outbound egress`,
 
-  "Secure SFTP (Eraser style)": `title Enterprise SFTP with Okta SSO
+  "Secure SFTP with SSO": `title Enterprise SFTP with Okta SSO
 Operator [icon: user]
-Okta [icon: okta, label: "Okta (SSO)"]
+Okta [icon: okta, label: "Okta (SSO & Groups)"]
 GitHub Actions [icon: github-actions] {
   Runner [icon: python, label: "Runner (main.py + boto3)"]
 }
@@ -68,51 +80,66 @@ AWS account [icon: aws, label: "DevOps Account"] {
   OIDC Role [icon: aws-iam, label: "OIDC Role (least privilege)"]
   WAF [icon: aws-waf, label: "WAF (Regional ACL)"]
   Transfer SFTP [icon: aws-transfer-family]
+  Auth Lambda [icon: aws-lambda, label: "Auth (account lockout)"]
+  Expiry Lambda [icon: aws-lambda, label: "Expire stale users"]
   Credentials DB [icon: aws-dynamodb, label: "DynamoDB (PBKDF2 hashes)"]
   Files [icon: aws-s3, label: "S3 (per-user dirs)"]
+  Alarms [icon: aws-cloudwatch-alarm, label: "Brute-force alarms"]
 }
 Operator > Runner: 1. dispatch workflow [color: Red]
-Runner > OIDC Role: 2. assume role (OIDC) [color: Red]
-OIDC Role > Credentials DB, Files: 3. scoped access [color: Blue]
+Runner > OIDC Role: 2. assume role via OIDC [color: Red]
+OIDC Role > Credentials DB, Files: 3. scoped access [color: Red]
 Operator > WAF: sftp.example.com [color: Green]
 WAF > Transfer SFTP: inspected traffic [color: Green]
-Transfer SFTP > Okta: verify group membership [color: Green]
+Transfer SFTP > Auth Lambda: verify credentials [color: Green]
+Auth Lambda > Credentials DB: check hash + lockout [color: Green]
+Auth Lambda > Okta: verify group membership [color: Green]
 Transfer SFTP > Files: per-user directory [color: Green]
+Expiry Lambda > Credentials DB: purge expired users [color: Orange]
+Expiry Lambda > Okta: remove from group [color: Orange]
+Auth Lambda --> Alarms : failed attempts [gray]
 Runner --> CloudWatch : audit logs [gray]`,
 
   "AI / RAG platform": `title RAG Chat Platform
 Users -> Chat UI (nextjs) : chat message
 Chat UI (nextjs) -> API (fastapi) : REST call
 API (fastapi) -> Auth (clerk) : verify session
-API (fastapi) -> Claude : generate answer [orange]
-API (fastapi) -> Guardrails (huggingface) : moderate output [orange]
+API (fastapi) -> Router (langchain) : orchestrate [orange]
+Router (langchain) -> Claude : primary model [orange]
+Router (langchain) ..> Ollama : local fallback [orange]
+Router (langchain) -> Guardrails (huggingface) : moderate output [orange]
 API (fastapi) -> Embeddings (openai) : embed query [violet]
-Embeddings (openai) -> Pinecone : store vectors [violet]
 API (fastapi) -> Pinecone : similarity search [violet]
 group Data Pipeline {
   Docs (s3) -> Airflow : nightly sync
   Airflow -> Chunker (python) : chunk & clean
+  Chunker (python) -> Embeddings (openai) : batch embed
   Chunker (python) -> Pinecone : upsert vectors
 }
-API (fastapi) --> LangSmith (langchain) : traces
 API (fastapi) <-> Redis : session cache
-Evals (wandb) ..> Claude : quality checks`,
+API (fastapi) --> LangSmith (langchain) : traces [gray]
+Evals (wandb) ..> Router (langchain) : quality checks [gray]`,
 
-  "CI/CD flow (Mermaid)": `flowchart LR
+  "Mermaid CI/CD pipeline": `flowchart LR
   DEV[Developer] -->|git push| GH[GitHub]
   GH -->|webhook| CI[GitHub Actions]
-  CI -->|run jobs| BUILD[Docker] & TEST[Jest]
-  BUILD -->|push image| REG[Container Registry]
-  TEST -.->|coverage report| COV[Codecov]
-  REG -->|deploy| APP1
+  CI -->|run checks| LINT[ESLint] & TEST[Jest] & SCAN[Snyk]
+  CI -->|build| IMG[Docker]
+  IMG -->|push image| REG[Container Registry]
+  TEST -.->|coverage| COV[Codecov]
+  SCAN -.->|vulnerabilities| SEC[Security Report]
+  REG -->|auto deploy| APP1
   APP1 -->|manual approve| APP2
   subgraph Staging
     APP1[Cloud Run]
   end
   subgraph Production
     APP2[Kubernetes]
+    HELM[Helm]
   end
-  APP2 -.->|metrics & alerts| MON[Grafana]`,
+  HELM -->|release| APP2
+  APP2 -.->|metrics| MON[Grafana]
+  MON -->|alerts| SLACK[Slack]`,
 
   "Multi-cloud DR": `title Multi-Cloud Disaster Recovery
 Users -> Cloudflare : anycast DNS
