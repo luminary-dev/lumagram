@@ -29,10 +29,11 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Lumagram",
     description: "Architecture diagrams from text, drawing, or AI.",
   },
+  alternates: { canonical: "https://lumagram.luminary-dev.xyz" },
 };
 
 export default function RootLayout({

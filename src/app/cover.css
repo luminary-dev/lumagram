@@ -1,0 +1,70 @@
+/* ---------------------------------------------------------------------------
+   Lumagram cover page — scoped styles (imported only by src/app/page.tsx).
+   Uses design tokens from globals.css exclusively; no hardcoded brand hexes.
+--------------------------------------------------------------------------- */
+
+/* Scroll reveal: fade + rise, staggered via inline transition-delay */
+.cover-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cover-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Dot-grid canvas texture — echoes the editor's 20px dot canvas, fading out
+   toward the edges with a radial mask. */
+.cover-dots {
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 16%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 85% 90% at 50% 35%,
+    black 30%,
+    transparent 75%
+  );
+  mask-image: radial-gradient(
+    ellipse 85% 90% at 50% 35%,
+    black 30%,
+    transparent 75%
+  );
+}
+
+/* Soft accent glow behind the hero headline */
+.cover-glow {
+  background: radial-gradient(closest-side, var(--primary), transparent 72%);
+  opacity: 0.1;
+  filter: blur(64px);
+}
+
+/* Slow pulse on the hero chip's accent dot */
+@keyframes cover-chip-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+.cover-chip-dot {
+  animation: cover-chip-pulse 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-chip-dot {
+    animation: none;
+  }
+}
