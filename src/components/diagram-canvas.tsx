@@ -8,7 +8,6 @@ import {
   Controls,
   MiniMap,
   Panel,
-  getNodesBounds,
   getViewportForBounds,
   useReactFlow,
   type Node,
@@ -54,7 +53,8 @@ const EXPORT_PADDING = 48;
 const MIN_EXPORT_SIZE = 320;
 
 function ExportButton() {
-  const { getNodes } = useReactFlow();
+  // instance getNodesBounds resolves parent-relative child positions to absolute
+  const { getNodes, getNodesBounds } = useReactFlow();
   const [exporting, setExporting] = useState(false);
 
   const onExport = useCallback(async () => {
@@ -88,11 +88,19 @@ function ExportButton() {
         }
       }
 
+      // clamp resolution so huge diagrams stay under browser canvas limits
+      // (~16M px area / 16384 px per side in Safari)
+      const pixelRatio = Math.max(
+        0.5,
+        Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16384 / Math.max(width, height)),
+      );
+      if (pixelRatio < 2) toast.info("Large diagram — exported at reduced resolution.");
+
       const dataUrl = await toPng(viewportEl, {
         backgroundColor,
         width,
         height,
-        pixelRatio: 2,
+        pixelRatio,
         style: {
           width: `${width}px`,
           height: `${height}px`,
@@ -100,8 +108,13 @@ function ExportButton() {
         },
       });
 
+      const title = nodes.find((n) => n.type === "title");
+      const slug = String(title?.data.label ?? "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
       const link = document.createElement("a");
-      link.download = "architecture-diagram.png";
+      link.download = `${slug || "architecture-diagram"}.png`;
       link.href = dataUrl;
       link.click();
       toast.success("PNG downloaded.");
@@ -111,7 +124,7 @@ function ExportButton() {
     } finally {
       setExporting(false);
     }
-  }, [getNodes]);
+  }, [getNodes, getNodesBounds]);
 
   return (
     <Button size="sm" onClick={onExport} disabled={exporting}>
@@ -151,13 +164,17 @@ function nodeSize(n: Node): { w: number; h: number } {
   };
 }
 
-function alignNodes(nodes: Node[], selectedIds: Set<string>, op: AlignOp): Node[] {
+function alignNodes(
+  nodes: Node[],
+  selectedIds: Set<string>,
+  op: AlignOp,
+): { nodes: Node[]; moved: string[] } {
   const selected = nodes.filter((n) => selectedIds.has(n.id));
-  if (selected.length < 2) return nodes;
+  if (selected.length < 2) return { nodes, moved: [] };
   // Only align nodes sharing a parent — mixed-parent coords aren't comparable.
   const parent = selected[0].parentId;
   const targets = selected.filter((n) => n.parentId === parent);
-  if (targets.length < 2) return nodes;
+  if (targets.length < 2) return { nodes, moved: [] };
 
   const pos = new Map<string, { x: number; y: number }>();
   const boxes = targets.map((n) => ({ n, ...nodeSize(n) }));
@@ -196,8 +213,37 @@ function alignNodes(nodes: Node[], selectedIds: Set<string>, op: AlignOp): Node[
     }
   }
 
-  return nodes.map((n) => (pos.has(n.id) ? { ...n, position: pos.get(n.id)! } : n));
+  const moved = targets
+    .filter((n) => {
+      const p = pos.get(n.id);
+      return p && (p.x !== n.position.x || p.y !== n.position.y);
+    })
+    .map((n) => n.id);
+  return {
+    nodes: nodes.map((n) => (pos.has(n.id) ? { ...n, position: pos.get(n.id)! } : n)),
+    moved,
+  };
 }
+
+/** Dimmed variant of a stroke color; non-hex colors dim via strokeOpacity instead. */
+function fade(color: string): { color: string; opacity?: number } {
+  const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(color);
+  if (!m) return { color, opacity: 0.12 };
+  let rgb = m[1];
+  if (rgb.length === 3) rgb = rgb.replace(/./g, (ch) => ch + ch);
+  return { color: `#${rgb.slice(0, 6)}1C` };
+}
+
+const FLOW_COLOR_NAMES: Record<string, string> = {
+  "#1A1A1A": "black",
+  "#64748B": "gray",
+  "#2563EB": "blue",
+  "#16A34A": "green",
+  "#DC2626": "red",
+  "#EA580C": "orange",
+  "#7C3AED": "violet",
+  "#E5E5E5": "light",
+};
 
 export interface ManualEdgeOptions {
   color: string;
@@ -215,6 +261,11 @@ interface DiagramCanvasProps {
   onSelectLine?: (line: number) => void;
   /** Fired after structural manual edits (add/connect/rename/delete/icon swap). */
   onManualChange?: () => void;
+  /**
+   * Called synchronously just before a structural manual edit is applied
+   * (delete/connect/drop/rename/icon swap), so the parent can snapshot state for undo.
+   */
+  onBeforeChange?: () => void;
 }
 
 let manualIdCounter = 0;
@@ -228,8 +279,9 @@ export function DiagramCanvas({
   onEdgesChange,
   onSelectLine,
   onManualChange,
+  onBeforeChange,
 }: DiagramCanvasProps) {
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, flowToScreenPosition } = useReactFlow();
   const { resolvedTheme } = useTheme();
 
   // right-click icon picker
@@ -242,6 +294,7 @@ export function DiagramCanvas({
   const applyIcon = useCallback(
     (entry: CatalogEntry) => {
       if (!iconMenu) return;
+      onBeforeChange?.();
       onNodesChange((current) =>
         current.map((n) => {
           if (n.id !== iconMenu.nodeId) return n;
@@ -253,7 +306,7 @@ export function DiagramCanvas({
       setIconMenu(null);
       onManualChange?.();
     },
-    [iconMenu, onNodesChange, onManualChange],
+    [iconMenu, onNodesChange, onManualChange, onBeforeChange],
   );
 
   const openIconMenu = useCallback((nodeId: string, x: number, y: number) => {
@@ -265,13 +318,10 @@ export function DiagramCanvas({
   /** Did the gesture land on the node's icon image (vs its label/body)? */
   const isIconTarget = (e: React.MouseEvent) =>
     !!(e.target as HTMLElement).closest?.("img");
-  const handleNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      onNodesChange((current) => applyNodeChanges(changes, current));
-      if (changes.some((c) => c.type === "remove")) onManualChange?.();
-      // dragging a node invalidates its ELK-computed edge routes — those edges
-      // fall back to live smoothstep routing so arrows follow the node
-      const movedIds = changes.filter((c) => c.type === "position").map((c) => c.id);
+  // moving a node invalidates its ELK-computed edge routes — those edges fall
+  // back to live smoothstep routing so arrows follow the node
+  const invalidateRoutes = useCallback(
+    (movedIds: string[]) => {
       if (movedIds.length === 0) return;
       const affected = new Set(movedIds);
       let grew = true;
@@ -294,7 +344,18 @@ export function DiagramCanvas({
         return changed ? next : current;
       });
     },
-    [onNodesChange, onEdgesChange, nodes, onManualChange],
+    [onEdgesChange, nodes],
+  );
+
+  const handleNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      const hasRemove = changes.some((c) => c.type === "remove");
+      if (hasRemove) onBeforeChange?.();
+      onNodesChange((current) => applyNodeChanges(changes, current));
+      if (hasRemove) onManualChange?.();
+      invalidateRoutes(changes.flatMap((c) => (c.type === "position" ? [c.id] : [])));
+    },
+    [onNodesChange, invalidateRoutes, onManualChange, onBeforeChange],
   );
 
   // Single-click actions run on a short delay so a double-click (rename) can
@@ -308,9 +369,12 @@ export function DiagramCanvas({
     }
   }, []);
 
+  useEffect(() => cancelPendingClick, [cancelPendingClick]);
+
   // click an icon: toggle its box + highlight its source line; groups highlight only
   const handleNodeClick = useCallback(
     (e: React.MouseEvent, node: Node) => {
+      if (e.shiftKey) return; // shift is the multi-select modifier
       if (e.detail > 1) return; // part of a double-click
       cancelPendingClick();
       clickTimer.current = setTimeout(() => {
@@ -328,6 +392,7 @@ export function DiagramCanvas({
 
   const handleEdgeClick = useCallback(
     (e: React.MouseEvent, edge: Edge) => {
+      if (e.shiftKey) return; // shift is the multi-select modifier
       if (e.detail > 1) return; // part of a double-click
       cancelPendingClick();
       clickTimer.current = setTimeout(() => {
@@ -341,15 +406,21 @@ export function DiagramCanvas({
   // RF edge changes (selection, Backspace deletion) applied to controlled state
   const handleEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
+      const removedIds = changes.flatMap((c) => (c.type === "remove" ? [c.id] : []));
+      if (removedIds.length > 0) onBeforeChange?.();
       onEdgesChange((current) => applyEdgeChanges(changes, current));
-      if (changes.some((c) => c.type === "remove")) onManualChange?.();
+      if (removedIds.length > 0) {
+        setSelectedEdgeId((cur) => (cur && removedIds.includes(cur) ? null : cur));
+        onManualChange?.();
+      }
     },
-    [onEdgesChange, onManualChange],
+    [onEdgesChange, onManualChange, onBeforeChange],
   );
 
   // drag between connection dots to draw a new arrow
   const handleConnect = useCallback(
     (conn: Connection) => {
+      onBeforeChange?.();
       manualIdCounter += 1;
       const { color, variant, dash } = edgeOptions;
       onEdgesChange((current) => [
@@ -373,7 +444,7 @@ export function DiagramCanvas({
       ]);
       onManualChange?.();
     },
-    [onEdgesChange, edgeOptions, onManualChange],
+    [onEdgesChange, edgeOptions, onManualChange, onBeforeChange],
   );
 
   // drop an icon dragged from the palette to create a node in place
@@ -385,13 +456,50 @@ export function DiagramCanvas({
       try {
         const { icon, label, serviceLabel } = JSON.parse(raw);
         const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+
+        // hit-test group boxes so a drop inside one parents the new node
+        // (child positions are parent-relative)
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        const absPos = (n: Node) => {
+          let x = n.position.x;
+          let y = n.position.y;
+          let cur = n.parentId ? byId.get(n.parentId) : undefined;
+          while (cur) {
+            x += cur.position.x;
+            y += cur.position.y;
+            cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+          }
+          return { x, y };
+        };
+        const depth = (n: Node) => {
+          let d = 0;
+          let cur = n.parentId ? byId.get(n.parentId) : undefined;
+          while (cur) {
+            d += 1;
+            cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+          }
+          return d;
+        };
+        let parent: Node | undefined;
+        for (const g of nodes) {
+          if (g.type !== "group") continue;
+          const p = absPos(g);
+          const w = g.measured?.width ?? g.width ?? (typeof g.style?.width === "number" ? g.style.width : 0);
+          const h = g.measured?.height ?? g.height ?? (typeof g.style?.height === "number" ? g.style.height : 0);
+          if (pos.x < p.x || pos.x > p.x + w || pos.y < p.y || pos.y > p.y + h) continue;
+          if (!parent || depth(g) > depth(parent)) parent = g;
+        }
+        const origin = parent ? absPos(parent) : { x: 0, y: 0 };
+
+        onBeforeChange?.();
         manualIdCounter += 1;
         onNodesChange((current) => [
           ...current,
           {
             id: `n-manual-${manualIdCounter}`,
             type: "aws",
-            position: { x: pos.x - NODE_WIDTH / 2, y: pos.y - NODE_HEIGHT / 2 },
+            position: { x: pos.x - NODE_WIDTH / 2 - origin.x, y: pos.y - NODE_HEIGHT / 2 - origin.y },
+            ...(parent ? { parentId: parent.id } : {}),
             data: { label, icon, serviceLabel },
           },
         ]);
@@ -400,7 +508,7 @@ export function DiagramCanvas({
         /* not our payload */
       }
     },
-    [onNodesChange, screenToFlowPosition, onManualChange],
+    [nodes, onNodesChange, screenToFlowPosition, onManualChange, onBeforeChange],
   );
 
   // double-click renames a node / edits an edge label via an inline editor
@@ -449,6 +557,7 @@ export function DiagramCanvas({
 
   const handleEdgeDoubleClick = useCallback((e: React.MouseEvent, edge: Edge) => {
     cancelPendingClick();
+    setIconMenu(null);
     setRename({
       kind: "edge",
       id: edge.id,
@@ -470,20 +579,71 @@ export function DiagramCanvas({
     if (!rename) return;
     const value = rename.value.trim();
     if (rename.kind === "node") {
-      if (value) {
+      const node = nodes.find((n) => n.id === rename.id);
+      if (value && node && String(node.data.label ?? "") !== value) {
+        onBeforeChange?.();
         onNodesChange((current) =>
           current.map((n) => (n.id === rename.id ? { ...n, data: { ...n.data, label: value } } : n)),
         );
         onManualChange?.();
       }
     } else {
-      onEdgesChange((current) =>
-        current.map((e) => (e.id === rename.id ? { ...e, label: value || undefined } : e)),
-      );
-      onManualChange?.();
+      const edge = edges.find((e) => e.id === rename.id);
+      const prev = edge?.label == null ? "" : String(edge.label);
+      if (edge && prev !== value) {
+        onBeforeChange?.();
+        onEdgesChange((current) =>
+          current.map((e) => (e.id === rename.id ? { ...e, label: value || undefined } : e)),
+        );
+        onManualChange?.();
+      }
     }
     setRename(null);
-  }, [rename, onNodesChange, onEdgesChange, onManualChange]);
+  }, [rename, nodes, edges, onNodesChange, onEdgesChange, onManualChange, onBeforeChange]);
+
+  // keyboard: with exactly one node selected, F2 renames and "i" opens the icon picker
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "F2" && e.key !== "i") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      )
+        return;
+      const selected = nodes.filter((n) => n.selected);
+      if (selected.length !== 1) return;
+      const node = selected[0];
+      // absolute center: child positions are parent-relative
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      let x = node.position.x;
+      let y = node.position.y;
+      let cur = node.parentId ? byId.get(node.parentId) : undefined;
+      while (cur) {
+        x += cur.position.x;
+        y += cur.position.y;
+        cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+      }
+      const { w, h } = nodeSize(node);
+      const screen = flowToScreenPosition({ x: x + w / 2, y: y + h / 2 });
+      e.preventDefault();
+      if (e.key === "F2") {
+        setIconMenu(null);
+        setRename({
+          kind: "node",
+          id: node.id,
+          value: String(node.data.label ?? ""),
+          x: screen.x,
+          y: screen.y,
+        });
+      } else if (node.type !== "title") {
+        openIconMenu(node.id, screen.x, screen.y);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [nodes, flowToScreenPosition, openIconMenu]);
 
   // dragging an edge label sets a waypoint the arrow routes through
   const handleLabelMove = useCallback(
@@ -519,6 +679,11 @@ export function DiagramCanvas({
     return list;
   }, [edges]);
 
+  // regeneration can drop the selected flow color — don't leave everything dimmed
+  useEffect(() => {
+    if (flowColor && !flowColors.includes(flowColor)) setFlowColor(null);
+  }, [flowColor, flowColors]);
+
   const displayEdges = useMemo(() => {
     const nodeFocus = selectedIds.size > 0;
     if (!nodeFocus && !flowColor && !selectedEdgeId) return edgesWithHandlers;
@@ -531,20 +696,27 @@ export function DiagramCanvas({
       if (keep) {
         return { ...e, style: { ...e.style, strokeWidth: 2, strokeOpacity: 1 } };
       }
-      const faded = `${stroke}1C`;
+      const faded = fade(stroke);
       return {
         ...e,
-        style: { ...e.style, stroke: faded, strokeOpacity: 1 },
+        style: { ...e.style, stroke: faded.color, strokeOpacity: faded.opacity ?? 1 },
         data: { ...e.data, dimmed: true },
-        markerEnd: typeof e.markerEnd === "object" ? { ...e.markerEnd, color: faded } : e.markerEnd,
-        markerStart: typeof e.markerStart === "object" ? { ...e.markerStart, color: faded } : e.markerStart,
+        markerEnd:
+          typeof e.markerEnd === "object" ? { ...e.markerEnd, color: faded.color } : e.markerEnd,
+        markerStart:
+          typeof e.markerStart === "object" ? { ...e.markerStart, color: faded.color } : e.markerStart,
       };
     });
   }, [edgesWithHandlers, selectedIds, flowColor, selectedEdgeId]);
 
   const onAlign = useCallback(
-    (op: AlignOp) => onNodesChange((current) => alignNodes(current, selectedIds, op)),
-    [onNodesChange, selectedIds],
+    (op: AlignOp) => {
+      const { nodes: next, moved } = alignNodes(nodes, selectedIds, op);
+      if (moved.length === 0) return;
+      onNodesChange(() => next);
+      invalidateRoutes(moved);
+    },
+    [nodes, onNodesChange, selectedIds, invalidateRoutes],
   );
 
   return (
@@ -604,6 +776,7 @@ export function DiagramCanvas({
             </span>
             <button
               type="button"
+              aria-pressed={flowColor === null}
               onClick={() => setFlowColor(null)}
               className={
                 flowColor === null
@@ -613,21 +786,26 @@ export function DiagramCanvas({
             >
               All
             </button>
-            {flowColors.map((c) => (
-              <button
-                key={c}
-                type="button"
-                title="Show only this flow"
-                onClick={() => setFlowColor((cur) => (cur === c ? null : c))}
-                className={
-                  flowColor === c
-                    ? "rounded-md bg-accent p-1 ring-1 ring-ring"
-                    : "rounded-md p-1 hover:bg-accent"
-                }
-              >
-                <span className="block h-3.5 w-3.5 rounded-full" style={{ backgroundColor: c }} />
-              </button>
-            ))}
+            {flowColors.map((c) => {
+              const label = `Show only the ${FLOW_COLOR_NAMES[c.toUpperCase()] ?? c} flow`;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={flowColor === c}
+                  onClick={() => setFlowColor((cur) => (cur === c ? null : c))}
+                  className={
+                    flowColor === c
+                      ? "rounded-md bg-accent p-1 ring-1 ring-ring"
+                      : "rounded-md p-1 hover:bg-accent"
+                  }
+                >
+                  <span className="block h-3.5 w-3.5 rounded-full" style={{ backgroundColor: c }} />
+                </button>
+              );
+            })}
           </div>
         </Panel>
       )}
@@ -670,6 +848,8 @@ export function DiagramCanvas({
       )}
       {rename && (
         <div
+          role="dialog"
+          aria-label={rename.kind === "node" ? "Rename node" : "Edit arrow label"}
           className="fixed z-50 w-60 rounded-lg border border-border bg-popover p-2 shadow-lg"
           style={{
             left: Math.min(rename.x, typeof window !== "undefined" ? window.innerWidth - 260 : rename.x),
@@ -697,6 +877,8 @@ export function DiagramCanvas({
       )}
       {iconMenu && (
         <div
+          role="dialog"
+          aria-label="Change icon"
           className="fixed z-50 w-72 rounded-lg border border-border bg-popover p-2 shadow-lg"
           style={{
             left: Math.min(iconMenu.x, typeof window !== "undefined" ? window.innerWidth - 300 : iconMenu.x),

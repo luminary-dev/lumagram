@@ -155,11 +155,22 @@ export function EditableEdge(props: EdgeProps) {
             }}
             onPointerMove={(e) => {
               if (!dragging.current || !onLabelMove) return;
+              if (e.buttons === 0) {
+                // drag ended without a pointerup (e.g. released outside the window)
+                dragging.current = false;
+                return;
+              }
               onLabelMove(id, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
             }}
             onPointerUp={(e) => {
               dragging.current = false;
               (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+            }}
+            onPointerCancel={() => {
+              dragging.current = false;
+            }}
+            onLostPointerCapture={() => {
+              dragging.current = false;
             }}
             onDoubleClick={() => onLabelMove?.(id, null)}
           >

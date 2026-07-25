@@ -11,10 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 
 import { DiagramCanvas, type ManualEdgeOptions } from "@/components/diagram-canvas";
 import { serializeDiagram } from "@/lib/serialize";
@@ -210,6 +210,10 @@ const BOX_COLORS: Array<{ label: string; value: string }> = [
   ...ARROW_COLORS,
 ];
 
+/** In dark mode near-black reads as invisible — swap it for the light ink (and back). */
+const themedInk = (color: string | undefined, isDark: boolean): string | undefined =>
+  color === "#1A1A1A" && isDark ? "#E5E5E5" : color === "#E5E5E5" && !isDark ? "#1A1A1A" : color;
+
 function buildFlow(
   result: ParseResult,
   showNumbers: boolean,
@@ -217,6 +221,7 @@ function buildFlow(
   arrowType: string,
   lineStyle: string,
   boxColor: string,
+  isDark: boolean,
 ): { nodes: Node[]; edges: Edge[] } {
   const nodes: Node[] = [
     ...result.groups.map((g) => ({
@@ -235,8 +240,8 @@ function buildFlow(
         icon: n.icon,
         serviceLabel: n.serviceLabel,
         unknown: n.unknown,
-        color: n.color,
-        boxColor: boxColor === "auto" ? undefined : boxColor,
+        color: themedInk(n.color, isDark),
+        boxColor: boxColor === "auto" ? undefined : themedInk(boxColor, isDark),
         line: n.line,
       },
       ...(n.parent ? { parentId: n.parent } : {}),
@@ -250,7 +255,7 @@ function buildFlow(
     const k = pairCount.get(pairKey) ?? 0;
     pairCount.set(pairKey, k + 1);
     const label = showNumbers ? (e.label ? `${e.seq} · ${e.label}` : `${e.seq}`) : e.label;
-    const color = e.color ?? defaultColor;
+    const color = themedInk(e.color, isDark) ?? defaultColor;
     const dash = e.dashed
       ? "7 5"
       : e.dotted
@@ -266,7 +271,17 @@ function buildFlow(
       target: e.target,
       label,
       type: "editable",
-      data: { variant: arrowType, offset: 24 + k * 16, line: e.line },
+      data: {
+        variant: arrowType,
+        offset: 24 + k * 16,
+        line: e.line,
+        // round-trip metadata: distinguishes per-edge DSL styling from the
+        // global defaults so restyles and serialization stay faithful
+        seq: e.seq,
+        baseLabel: e.label,
+        explicitColor: e.color ? true : undefined,
+        explicitDash: e.dashed ? "dashed" : e.dotted ? "dotted" : undefined,
+      },
       style: {
         stroke: color,
         strokeWidth: 1.3,
@@ -283,7 +298,7 @@ function buildFlow(
   return { nodes, edges };
 }
 
-export default function Home() {
+export default function EditorPage() {
   const [text, setText] = useState("");
   const [direction, setDirection] = useState<"LR" | "TB">("LR");
   const [showNumbers, setShowNumbers] = useState(false);
@@ -305,6 +320,26 @@ export default function Home() {
   const optsRef = useRef({ direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, resolvedTheme });
   optsRef.current = { direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, resolvedTheme };
 
+  // ---- undo/redo: bounded snapshot history of { nodes, edges, text } ----
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  const textRef = useRef(text);
+  nodesRef.current = nodes;
+  edgesRef.current = edges;
+  textRef.current = text;
+  const undoStack = useRef<Array<{ nodes: Node[]; edges: Edge[]; text: string }>>([]);
+  const redoStack = useRef<Array<{ nodes: Node[]; edges: Edge[]; text: string }>>([]);
+  const pushHistory = useCallback(() => {
+    undoStack.current.push({ nodes: nodesRef.current, edges: edgesRef.current, text: textRef.current });
+    if (undoStack.current.length > 60) undoStack.current.shift();
+    redoStack.current = [];
+  }, []);
+
+  // A Mermaid header sets the direction, but an explicit dropdown pick wins
+  // until the header itself changes.
+  const userDirRef = useRef<"LR" | "TB" | null>(null);
+  const lastHeaderDirRef = useRef<"LR" | "TB" | undefined>(undefined);
+
   const generate = useCallback(
     async (
       source: string,
@@ -316,6 +351,7 @@ export default function Home() {
         type?: string;
         line?: string;
         box?: string;
+        noHistory?: boolean;
       } = {},
     ) => {
       const numbers = opts.numbers ?? optsRef.current.showNumbers;
@@ -332,12 +368,22 @@ export default function Home() {
         if (!opts.silent) toast.error("Couldn't find any services. Try e.g. \"Users -> ALB -> EC2 -> RDS\".");
         return;
       }
-      // a Mermaid header ("flowchart TB") wins unless the user explicitly picked a direction
-      const dir = opts.dir ?? result.direction ?? optsRef.current.direction;
-      if (result.direction && !opts.dir && result.direction !== optsRef.current.direction) {
-        setDirection(result.direction);
+      // a Mermaid header ("flowchart TB") wins unless the user explicitly
+      // picked a direction since the header was last seen/changed
+      if (result.direction && result.direction !== lastHeaderDirRef.current) {
+        lastHeaderDirRef.current = result.direction;
+        userDirRef.current = null;
       }
-      const { nodes: rfNodes, edges: rfEdges } = buildFlow(result, numbers, color, type, line, box);
+      if (!result.direction) lastHeaderDirRef.current = undefined;
+      const headerDir = userDirRef.current ? undefined : result.direction;
+      const dir = opts.dir ?? headerDir ?? optsRef.current.direction;
+      if (headerDir && !opts.dir && headerDir !== optsRef.current.direction) {
+        setDirection(headerDir);
+      }
+      const isDark = optsRef.current.resolvedTheme === "dark";
+      const { nodes: rfNodes, edges: rfEdges } = buildFlow(
+        result, numbers, color, type, line, box, isDark,
+      );
       let laidOut: Node[];
       let finalEdges: Edge[];
       try {
@@ -354,8 +400,12 @@ export default function Home() {
       }
       if (result.title) {
         const roots = laidOut.filter((n) => !n.parentId);
-        const minX = Math.min(...roots.map((n) => n.position.x));
-        const minY = Math.min(...roots.map((n) => n.position.y));
+        let minX = 0;
+        let minY = 0;
+        for (const n of roots) {
+          minX = Math.min(minX, n.position.x);
+          minY = Math.min(minY, n.position.y);
+        }
         laidOut = [
           {
             id: "__title__",
@@ -367,28 +417,64 @@ export default function Home() {
           ...laidOut,
         ];
       }
+      if (!opts.noHistory && nodesRef.current.length > 0) pushHistory();
       setNodes(laidOut);
       setEdges(finalEdges);
       setFitTrigger((v) => v + 1);
       if (!opts.silent) {
-        for (const warning of result.warnings) toast.warning(warning);
+        if (result.warnings.length > 2) {
+          toast.warning(`${result.warnings.length} services weren't recognized — using generic icons.`, {
+            description: result.warnings.slice(0, 3).map((w) => w.match(/"([^"]+)"/)?.[1] ?? w).join(", ") + "…",
+          });
+        } else {
+          for (const warning of result.warnings) toast.warning(warning);
+        }
         toast.success(
           `Diagram built: ${result.nodes.length} services, ${result.edges.length} connections` +
             (result.groups.length ? `, ${result.groups.length} groups.` : "."),
         );
       }
     },
-    [],
+    [pushHistory],
   );
 
-  // re-color arrows when the theme flips
+  // re-color arrows/boxes in place when the theme flips — a full regenerate
+  // would wipe manual positions and any canvas-only nodes/edges
   const lastTheme = useRef(resolvedTheme);
   useEffect(() => {
-    if (mounted && resolvedTheme !== lastTheme.current) {
-      lastTheme.current = resolvedTheme;
-      generate(text, { silent: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!mounted || resolvedTheme === lastTheme.current) return;
+    lastTheme.current = resolvedTheme;
+    const isDark = resolvedTheme === "dark";
+    const from = isDark ? "#1A1A1A" : "#E5E5E5";
+    const to = isDark ? "#E5E5E5" : "#1A1A1A";
+    const remapMarker = (m: Edge["markerEnd"]) =>
+      typeof m === "object" && m?.color === from ? { ...m, color: to } : m;
+    setEdges((cur) =>
+      cur.map((e) =>
+        e.style?.stroke === from
+          ? {
+              ...e,
+              style: { ...e.style, stroke: to },
+              markerEnd: remapMarker(e.markerEnd),
+              markerStart: remapMarker(e.markerStart),
+            }
+          : e,
+      ),
+    );
+    setNodes((cur) =>
+      cur.map((n) => {
+        const d = n.data as { color?: string; boxColor?: string };
+        if (d?.color !== from && d?.boxColor !== from) return n;
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            color: d.color === from ? to : d.color,
+            boxColor: d.boxColor === from ? to : d.boxColor,
+          },
+        };
+      }),
+    );
   }, [resolvedTheme, mounted]);
 
   const [iconLimit, setIconLimit] = useState(200);
@@ -429,12 +515,36 @@ export default function Home() {
     [effectiveArrowColor, arrowType, lineStyle],
   );
 
+  // serialize + write back, keeping node/edge data.line pointed at the new text
+  const writeSerialized = useCallback(
+    (clearWhenEmpty: boolean) => {
+      const nonTitle = nodesRef.current.filter((n) => n.type !== "title");
+      if (nonTitle.length === 0) {
+        if (clearWhenEmpty) setText("");
+        return false;
+      }
+      const { text: out, lines } = serializeDiagram(nodesRef.current, edgesRef.current, {
+        defaultColor: syncRef.current.effectiveArrowColor,
+        lineStyle: optsRef.current.lineStyle,
+        showNumbers: optsRef.current.showNumbers,
+      });
+      setText(out);
+      setNodes((cur) =>
+        cur.map((n) => (lines.has(n.id) ? { ...n, data: { ...n.data, line: lines.get(n.id) } } : n)),
+      );
+      setEdges((cur) =>
+        cur.map((e) => (lines.has(e.id) ? { ...e, data: { ...e.data, line: lines.get(e.id) } } : e)),
+      );
+      return true;
+    },
+    [],
+  );
+
   const captureCanvas = () => {
-    if (nodes.filter((n) => n.type !== "title").length === 0) {
+    if (!writeSerialized(false)) {
       toast.error("Canvas is empty — drag icons from the Icons tab to start building.");
       return;
     }
-    setText(serializeDiagram(nodes, edges, effectiveArrowColor));
     toast.success("Canvas captured into the builder text.");
   };
 
@@ -456,13 +566,92 @@ export default function Home() {
   useEffect(() => {
     if (!manualDirty.current || !syncRef.current.syncCanvas) return;
     manualDirty.current = false;
-    if (nodes.filter((n) => n.type !== "title").length === 0) return;
-    setText(serializeDiagram(nodes, edges, syncRef.current.effectiveArrowColor));
-  }, [nodes, edges]);
+    // deleting the last node clears the text too — otherwise the old DSL
+    // would silently resurrect the diagram on the next Generate
+    writeSerialized(true);
+  }, [nodes, edges, writeSerialized]);
+
+  // ---- draft persistence: survive reloads without a backend ----
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (!mounted || restoredRef.current) return;
+    restoredRef.current = true;
+    try {
+      const raw = localStorage.getItem("lumagram:draft:v1");
+      if (!raw) return;
+      const d = JSON.parse(raw) as Record<string, unknown>;
+      if (typeof d.direction === "string" && (d.direction === "LR" || d.direction === "TB")) setDirection(d.direction);
+      if (typeof d.showNumbers === "boolean") setShowNumbers(d.showNumbers);
+      if (typeof d.arrowColor === "string") setArrowColor(d.arrowColor);
+      if (typeof d.arrowType === "string") setArrowType(d.arrowType);
+      if (typeof d.lineStyle === "string") setLineStyle(d.lineStyle);
+      if (typeof d.boxColor === "string") setBoxColor(d.boxColor);
+      if (typeof d.syncCanvas === "boolean") setSyncCanvas(d.syncCanvas);
+      if (typeof d.text === "string" && d.text.trim()) {
+        setText(d.text);
+        generate(d.text, {
+          silent: true,
+          noHistory: true,
+          dir: d.direction === "TB" ? "TB" : "LR",
+          numbers: typeof d.showNumbers === "boolean" ? d.showNumbers : undefined,
+          color: typeof d.arrowColor === "string" ? d.arrowColor : undefined,
+          type: typeof d.arrowType === "string" ? d.arrowType : undefined,
+          line: typeof d.lineStyle === "string" ? d.lineStyle : undefined,
+          box: typeof d.boxColor === "string" ? d.boxColor : undefined,
+        });
+      }
+    } catch {
+      /* corrupt draft — start fresh */
+    }
+  }, [mounted, generate]);
+
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    const id = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          "lumagram:draft:v1",
+          JSON.stringify({ text, direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, syncCanvas }),
+        );
+      } catch {
+        /* storage full/unavailable */
+      }
+    }, 400);
+    return () => clearTimeout(id);
+  }, [text, direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, syncCanvas]);
+
+  // ---- undo / redo (⌘Z / ⇧⌘Z) for canvas + text state ----
+  const restoreSnapshot = useCallback(
+    (from: React.RefObject<Array<{ nodes: Node[]; edges: Edge[]; text: string }>>, to: React.RefObject<Array<{ nodes: Node[]; edges: Edge[]; text: string }>>) => {
+      const snap = from.current?.pop();
+      if (!snap) return;
+      to.current?.push({ nodes: nodesRef.current, edges: edgesRef.current, text: textRef.current });
+      manualDirty.current = false;
+      setNodes(snap.nodes);
+      setEdges(snap.edges);
+      setText(snap.text);
+    },
+    [],
+  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+      const el = e.target as HTMLElement;
+      // let inputs/textareas keep their native undo
+      if (el.closest("input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      if (e.shiftKey) restoreSnapshot(redoStack, undoStack);
+      else restoreSnapshot(undoStack, redoStack);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [restoreSnapshot]);
 
   // clicking a node/arrow on the canvas scrolls to + selects its source line
   const highlightLine = useCallback(
     (line: number) => {
+      // on touch devices this would switch tabs and pop the keyboard over the canvas
+      if (window.matchMedia("(pointer: coarse)").matches) return;
       setActiveTab("builder");
       requestAnimationFrame(() => {
         const ta = textareaRef.current;
@@ -472,7 +661,8 @@ export default function Home() {
         let start = 0;
         for (let i = 0; i < line; i++) start += lines[i].length + 1;
         const end = start + lines[line].length;
-        ta.focus({ preventScroll: true });
+        // select + scroll WITHOUT stealing focus — focusing here would send the
+        // next Backspace into the textarea instead of deleting the clicked node
         ta.setSelectionRange(start, end);
         const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 18;
         ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 2 + lineHeight);
@@ -484,14 +674,12 @@ export default function Home() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
-        <a
-          href="https://luminary-dev.xyz"
-          target="_blank"
-          rel="noreferrer"
+        <Link
+          href="/"
           className="text-lg font-extrabold tracking-[-0.04em] text-foreground"
         >
           Luminary<span className="text-primary">.</span>
-        </a>
+        </Link>
         <span className="h-4 w-px bg-border" />
         <h1 className="text-sm font-semibold">Lumagram</h1>
         <Button
@@ -542,11 +730,12 @@ export default function Home() {
                 <Select
                   value={direction}
                   onValueChange={(v) => {
+                    userDirRef.current = v as "LR" | "TB";
                     setDirection(v as "LR" | "TB");
                     generate(text, { silent: true, dir: v as "LR" | "TB" });
                   }}
                 >
-                  <SelectTrigger size="sm" className="w-40">
+                  <SelectTrigger size="sm" className="w-40" aria-label="Layout direction">
                     <SelectValue>{direction === "LR" ? "Left to Right" : "Top to Bottom"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -578,7 +767,19 @@ export default function Home() {
                     checked={showNumbers}
                     onCheckedChange={(checked: boolean) => {
                       setShowNumbers(checked);
-                      generate(text, { silent: true, numbers: checked });
+                      // relabel in place — regenerating would wipe manual canvas edits
+                      setEdges((cur) =>
+                        cur.map((e) => {
+                          const d = e.data as { seq?: number; baseLabel?: string } | undefined;
+                          if (typeof d?.seq !== "number") return e;
+                          const label = checked
+                            ? d.baseLabel
+                              ? `${d.seq} · ${d.baseLabel}`
+                              : `${d.seq}`
+                            : d.baseLabel;
+                          return { ...e, label };
+                        }),
+                      );
                     }}
                   />
                 </div>
@@ -600,11 +801,29 @@ export default function Home() {
                   <Select
                     value={arrowColor}
                     onValueChange={(v) => {
+                      const isDark = mounted && resolvedTheme === "dark";
+                      const oldColor = themedInk(arrowColor, isDark) ?? arrowColor;
+                      const newColor = themedInk(v as string, isDark) ?? (v as string);
                       setArrowColor(v as string);
-                      generate(text, { silent: true, color: v as string });
+                      // recolor default-colored arrows in place; explicitly
+                      // colored DSL edges keep their color
+                      const remap = (m: Edge["markerEnd"]) =>
+                        typeof m === "object" && m?.color === oldColor ? { ...m, color: newColor } : m;
+                      setEdges((cur) =>
+                        cur.map((e) => {
+                          if ((e.data as { explicitColor?: boolean })?.explicitColor) return e;
+                          if (e.style?.stroke !== oldColor) return e;
+                          return {
+                            ...e,
+                            style: { ...e.style, stroke: newColor },
+                            markerEnd: remap(e.markerEnd),
+                            markerStart: remap(e.markerStart),
+                          };
+                        }),
+                      );
                     }}
                   >
-                    <SelectTrigger size="sm" className="w-24">
+                    <SelectTrigger size="sm" className="w-24" aria-label="Default arrow color">
                       <SelectValue>
                         <span className="flex items-center gap-1.5">
                           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: arrowColor }} />
@@ -630,10 +849,14 @@ export default function Home() {
                     value={arrowType}
                     onValueChange={(v) => {
                       setArrowType(v as string);
-                      generate(text, { silent: true, type: v as string });
+                      // swap the routing variant in place — ELK-routed edges keep
+                      // their path, live-routed ones re-render with the new shape
+                      setEdges((cur) =>
+                        cur.map((e) => ({ ...e, data: { ...e.data, variant: v as string } })),
+                      );
                     }}
                   >
-                    <SelectTrigger size="sm" className="w-24">
+                    <SelectTrigger size="sm" className="w-24" aria-label="Arrow routing style">
                       <SelectValue>{ARROW_TYPES.find((t) => t.value === arrowType)?.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -649,10 +872,20 @@ export default function Home() {
                     value={lineStyle}
                     onValueChange={(v) => {
                       setLineStyle(v as string);
-                      generate(text, { silent: true, line: v as string });
+                      const dash = v === "dashed" ? "7 5" : v === "dotted" ? "2 5" : undefined;
+                      // restyle in place; DSL-dashed/dotted edges keep their own dash
+                      setEdges((cur) =>
+                        cur.map((e) => {
+                          if ((e.data as { explicitDash?: string })?.explicitDash) return e;
+                          const style = { ...e.style };
+                          if (dash) style.strokeDasharray = dash;
+                          else delete style.strokeDasharray;
+                          return { ...e, style };
+                        }),
+                      );
                     }}
                   >
-                    <SelectTrigger size="sm" className="w-24">
+                    <SelectTrigger size="sm" className="w-24" aria-label="Line style">
                       <SelectValue>{LINE_STYLES.find((l) => l.value === lineStyle)?.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -669,17 +902,18 @@ export default function Home() {
                     onValueChange={(v) => {
                       const value = v as string;
                       setBoxColor(value);
+                      const ink = themedInk(value, mounted && resolvedTheme === "dark");
                       // apply live so existing boxes keep their boxed state
                       setNodes((cur) =>
                         cur.map((n) =>
                           n.type === "aws"
-                            ? { ...n, data: { ...n.data, boxColor: value === "auto" ? undefined : value } }
+                            ? { ...n, data: { ...n.data, boxColor: value === "auto" ? undefined : ink } }
                             : n,
                         ),
                       );
                     }}
                   >
-                    <SelectTrigger size="sm" className="w-24">
+                    <SelectTrigger size="sm" className="w-24" aria-label="Box border color">
                       <SelectValue>{BOX_COLORS.find((c) => c.value === boxColor)?.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -718,7 +952,7 @@ export default function Home() {
                   <Input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search 7,900+ icons (EC2, Cosmos DB, GitHub…)"
+                    placeholder={`Search ${CATALOG_TOTAL.toLocaleString()} icons (EC2, k8s, GitHub…)`}
                     className="pl-8"
                   />
                 </div>
@@ -730,6 +964,7 @@ export default function Home() {
                     <button
                       key={p}
                       type="button"
+                      aria-pressed={providerFilter === p}
                       onClick={() => setProviderFilter(p)}
                       className={
                         providerFilter === p
@@ -747,6 +982,7 @@ export default function Home() {
                   </span>
                   <button
                     type="button"
+                    aria-pressed={categoryFilter === "all"}
                     onClick={() => setCategoryFilter("all")}
                     className={
                       categoryFilter === "all"
@@ -760,6 +996,7 @@ export default function Home() {
                     <button
                       key={c.key}
                       type="button"
+                      aria-pressed={categoryFilter === c.key}
                       onClick={() => setCategoryFilter((cur) => (cur === c.key ? "all" : c.key))}
                       className={
                         categoryFilter === c.key
@@ -858,8 +1095,10 @@ vpc Prod { ... }      nested groups
 title My Diagram      heading · #, //, %% comments`}</pre>
                     <p>
                       On the canvas: click = spotlight + jump to code · double-click or
-                      right-click a label = rename, an icon = change icon · drag from a node dot =
-                      draw arrow · Backspace = delete · Shift-select = align tools.
+                      right-click a label = rename (<code>F2</code>), an icon = change icon
+                      (<code>i</code>) · drag from a node dot = draw arrow · Backspace = delete ·
+                      Shift-select = align tools · <code>⌘/Ctrl + Z</code> = undo. Your draft
+                      autosaves in this browser.
                     </p>
                   </div>
 
@@ -923,7 +1162,8 @@ title My Diagram      heading · #, //, %% comments`}</pre>
 API > Database                      Eraser style works too
 A --> B                             dashed
 A ..> B                             dotted
-A <-> B                             both directions
+A <-> B                             both directions (<--> dashed)
+A <- B                              reversed
 A -> B, C, D                        one-to-many`}</pre>
                     <p>
                       Add a label with <code>A -&gt; B : label</code>. Toggle{" "}
@@ -1050,6 +1290,7 @@ A -> B [#ff8800]             any hex`}</pre>
               onEdgesChange={(updater) => setEdges(updater)}
               onSelectLine={highlightLine}
               onManualChange={handleManualChange}
+              onBeforeChange={pushHistory}
             />
           </ReactFlowProvider>
         </main>

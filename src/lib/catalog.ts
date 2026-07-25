@@ -38,8 +38,9 @@ const byPath = new Map<string, CatalogEntry>();
 
 /**
  * Hand-picked aliases for things people actually type. Registered with top
- * priority, before the generated alias index. Paths are verified by
- * scripts/check-catalog.mjs.
+ * priority, before the generated alias index. Every path here (and thus
+ * FEATURED_PATHS) is checked against the manifest and the filesystem by
+ * `pnpm check:catalog` (scripts/check-catalog.mjs) — run it after editing.
  */
 const CURATED: Array<[path: string, aliases: string[]]> = [
   // AWS
@@ -313,7 +314,7 @@ function register(alias: string, entry: CatalogEntry) {
 
 for (const [path, aliases] of CURATED) {
   const entry = byPath.get(path);
-  if (!entry) continue; // verified separately by scripts/check-catalog.mjs
+  if (!entry) continue; // broken paths are caught by `pnpm check:catalog` (scripts/check-catalog.mjs)
   for (const a of aliases) register(a, entry);
 }
 
@@ -349,7 +350,64 @@ export function resolveService(raw: string): CatalogEntry | undefined {
   return best;
 }
 
-/** Substring search over labels for the palette, scoped by provider and type. */
+// Normalized path → entry, built lazily on first resolveIconPath call.
+// Keys: lowercased extension-less path, dir + collapsed basename key, and
+// dir + basename key with the vendor prefix stripped (AWSLambda → lambda).
+let pathIndex: Map<string, CatalogEntry> | undefined;
+const VENDOR_KEY_RE = /^(?:aws|amazon|azure|microsoft|googlecloud|google|gcp)/;
+function buildPathIndex(): Map<string, CatalogEntry> {
+  const idx = new Map<string, CatalogEntry>();
+  const add = (k: string, e: CatalogEntry) => {
+    if (k && !idx.has(k)) idx.set(k, e);
+  };
+  (manifest as ManifestEntry[]).forEach((m, i) => {
+    const entry = ENTRIES[i];
+    const noExt = m.p.replace(/\.svg$/, "");
+    const slash = noExt.lastIndexOf("/");
+    const dir = noExt.slice(0, slash + 1).toLowerCase();
+    const base = noExt.slice(slash + 1);
+    add(noExt.toLowerCase(), entry);
+    const bk = key(base);
+    add(dir + bk, entry);
+    add(dir + bk.replace(VENDOR_KEY_RE, ""), entry);
+  });
+  return idx;
+}
+
+/**
+ * Resolve a graphics-relative path reference — e.g. `azure/databases/SQL-Server`,
+ * `aws/service/Lambda.svg` or `/graphics/dev/kubernetes.svg` — to its catalog
+ * entry. Exact manifest-path match first, then a normalized match that is
+ * case/punctuation-insensitive and tolerates a missing vendor prefix in the
+ * basename (`aws/service/Lambda` → AWSLambda.svg). Used by the
+ * serializer/parser for lossless icon round-trips.
+ */
+export function resolveIconPath(ref: string): CatalogEntry | undefined {
+  const clean = ref
+    .trim()
+    .replace(/^\/+/, "")
+    .replace(/^graphics\//, "")
+    .replace(/\.svg$/i, "");
+  if (!clean.includes("/")) return undefined;
+  const exact = byPath.get(`${clean}.svg`);
+  if (exact) return exact;
+  pathIndex ??= buildPathIndex();
+  const lower = clean.toLowerCase();
+  const hit = pathIndex.get(lower);
+  if (hit) return hit;
+  const slash = lower.lastIndexOf("/");
+  const dir = lower.slice(0, slash + 1);
+  const bk = key(lower.slice(slash + 1));
+  return pathIndex.get(dir + bk) ?? pathIndex.get(dir + bk.replace(VENDOR_KEY_RE, ""));
+}
+
+/**
+ * Search for the palette, scoped by provider and type. Consults the alias
+ * index first (exact alias match, then alias-prefix matches, in registration
+ * priority order — curated before generated), so shorthand like "k8s", "s3"
+ * or "gh" finds icons even when the label doesn't contain the query. Label
+ * prefix/substring matches follow, deduplicated by icon path.
+ */
 export function searchCatalog(
   query: string,
   limit = 200,
@@ -360,14 +418,38 @@ export function searchCatalog(
   let scoped = provider === "all" ? ENTRIES : ENTRIES.filter((e) => e.provider === provider);
   if (category !== "all") scoped = scoped.filter((e) => entryMatchesCategory(e, category));
   if (!q) return { entries: scoped.slice(0, limit), total: scoped.length };
+
+  const inScope = (e: CatalogEntry) =>
+    (provider === "all" || e.provider === provider) &&
+    (category === "all" || entryMatchesCategory(e, category));
+
+  // Alias hits, highest priority. The index Map's insertion order is the
+  // priority order (curated → labels → aka), so a single pass keeps it.
+  const seen = new Set<string>();
+  const aliasHits: CatalogEntry[] = [];
+  const pushAlias = (e: CatalogEntry | undefined) => {
+    if (e && !seen.has(e.icon) && inScope(e)) {
+      seen.add(e.icon);
+      aliasHits.push(e);
+    }
+  };
+  const qk = key(q);
+  if (qk) {
+    pushAlias(index.get(qk)); // exact alias match first
+    for (const [alias, entry] of index) {
+      if (alias !== qk && alias.startsWith(qk)) pushAlias(entry);
+    }
+  }
+
   const starts: CatalogEntry[] = [];
   const contains: CatalogEntry[] = [];
   for (const entry of scoped) {
+    if (seen.has(entry.icon)) continue; // already surfaced via alias
     const l = entry.label.toLowerCase();
     if (l.startsWith(q)) starts.push(entry);
     else if (l.includes(q)) contains.push(entry);
   }
-  const all = [...starts, ...contains];
+  const all = [...aliasHits, ...starts, ...contains];
   return { entries: all.slice(0, limit), total: all.length };
 }
 

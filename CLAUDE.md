@@ -6,6 +6,8 @@ Guidance for Claude Code when working in this repository.
 
 **Lumagram** — a diagram-as-code web app (Next.js 16 App Router + React 19 + TypeScript + shadcn/Base UI + Tailwind v4). Users write a small DSL (or Eraser.io / Mermaid syntax), or build visually, and export PNGs. Deployed on Vercel (git-integrated: pushes to `main` auto-deploy production at lumagram.luminary-dev.xyz).
 
+Routes: `/` is the marketing cover page (`src/app/page.tsx` + `cover.css` + `src/components/cover/`, server component, must NOT import catalog.ts — it would pull the 640 KB manifest into the bundle); `/app` is the editor (`src/app/app/page.tsx`, one large client component).
+
 ## Commands
 
 ```bash
@@ -14,15 +16,22 @@ pnpm build        # production build (compile + typecheck) — run before commit
 pnpm start        # serve production build
 node scripts/build-manifest.mjs        # REQUIRED after adding/renaming icons in public/graphics
 node scripts/build-dark-variants.mjs   # REQUIRED after adding icons (dark-mode variants in graphics/_dark)
+pnpm check:catalog                     # verifies every CURATED path in catalog.ts exists (manifest + disk)
 ```
 
 No test suite. Verification is `pnpm build` + headless-browser checks (python Playwright with `channel="chrome"`, serve on a port, drive the UI). Renames use an inline popover (`div.fixed input`), not window.prompt.
 
 ## Architecture (data flow)
 
-text → `src/lib/parser.ts` (one parser, three dialects: native / Eraser attrs / Mermaid via `flowchart|graph` header; tracks source line per node/edge) → `buildFlow` in `src/app/page.tsx` (React Flow nodes/edges) → `src/lib/elk-layout.ts` (async ELK layered layout; routed edge points land in `edge.data.points`, label anchors in `edge.data.elkLabel`; dagre fallback in `src/lib/layout.ts`) → `src/components/diagram-canvas.tsx` renders.
+text → `src/lib/parser.ts` (one parser, three dialects: native / Eraser attrs / Mermaid via first-statement `flowchart|graph` header; tracks source line per node/edge) → `buildFlow` in `src/app/app/page.tsx` (React Flow nodes/edges; also stamps round-trip metadata on `edge.data`: `seq`, `baseLabel`, `explicitColor`, `explicitDash`) → `src/lib/elk-layout.ts` (async ELK layered layout; routed edge points land in `edge.data.points`, label anchors in `edge.data.elkLabel`; dagre fallback in `src/lib/layout.ts`) → `src/components/diagram-canvas.tsx` renders.
 
-Reverse direction: `src/lib/serialize.ts` turns nodes/edges back into DSL — used by "Capture canvas as text" and the auto-sync that runs after every manual canvas edit (`onManualChange` → effect in page.tsx).
+Reverse direction: `src/lib/serialize.ts` turns nodes/edges back into DSL — used by "Capture canvas as text" and the auto-sync that runs after every manual canvas edit (`onManualChange` → effect in page.tsx). It returns `{ text, lines }` where `lines` maps node/edge ids to their emitted line so click-to-code stays accurate; unsafe labels (containing `:`, `,`, `>`, `--`, brackets) are emitted via the `[label: "…"]` attr form under a slug id.
+
+Editor state rules (page.tsx):
+- Theme flips and the Arrows/Style/Line/Boxes/Step-numbers controls restyle nodes/edges **in place** — never call `generate()` for a pure style change (it wipes manual canvas edits and positions).
+- Drafts persist to `localStorage["lumagram:draft:v1"]` (debounced 400ms) and restore on mount.
+- Undo/redo (`⌘Z`/`⇧⌘Z`) uses snapshot stacks in refs; DiagramCanvas calls `onBeforeChange` before structural edits so the parent can snapshot.
+- `highlightLine` must NOT focus the textarea — focus stealing breaks Backspace-to-delete on the canvas.
 
 Key invariants:
 - **Parent nodes must precede children** in the React Flow node array (both layout engines emit pre-order).
@@ -35,7 +44,7 @@ Key invariants:
 
 `public/graphics/<provider>/…` — aws (official asset package), azure, gcp, dev (devicon), brands (simple-icons, brand-color-injected at copy time), general (shapes + AWS generic resources). `src/lib/catalog.ts` merges a generated manifest (`icon-manifest.json`) with hand-curated aliases (CURATED — also defines the featured palette). Name resolution collapses to lowercase alphanumerics and strips vendor prefixes. Dark mode swaps entirely-dark icons to `graphics/_dark/` copies via `themedIcon()` (list in `dark-icons.json`).
 
-To add icons: drop SVGs in the right folder, add curated aliases if nicknames matter, then run BOTH scripts above. Verify curated paths exist (grep paths in catalog.ts against the filesystem) — a typo silently falls back to the generic server icon.
+To add icons: drop SVGs in the right folder, add curated aliases if nicknames matter, then run BOTH scripts above and `pnpm check:catalog` — a typo'd curated path silently falls back to the generic server icon. `resolveIconPath()` resolves graphics-relative path refs (`azure/databases/SQL-Server`) for lossless serialize round-trips; `searchCatalog` also matches aliases (k8s, s3…).
 
 ## Styling
 

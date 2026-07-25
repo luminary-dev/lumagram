@@ -143,7 +143,17 @@ export async function layoutWithElk(
   const routed = new Map<string, { points: RoutePoint[]; label?: RoutePoint }>();
   const walkEdges = (elkNode: any) => {
     for (const e of elkNode.edges ?? []) {
-      const containerAbs = absOffset.get(edgeContainers.get(e.id)) ?? { x: 0, y: 0 };
+      // ELK's output `container` names the node the section coords are relative
+      // to — it can differ from the container we PUT the edge in (e.g. an edge
+      // whose endpoint is its own enclosing group gets coords relative to that
+      // group). Trust the output; fall back to our input container if absent.
+      const containerId: string | undefined =
+        e.container !== undefined
+          ? e.container === "__root__"
+            ? undefined
+            : e.container
+          : edgeContainers.get(e.id);
+      const containerAbs = absOffset.get(containerId) ?? { x: 0, y: 0 };
       const section = e.sections?.[0];
       if (!section) continue;
       const points = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map(

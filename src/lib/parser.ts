@@ -1,4 +1,4 @@
-import { resolveService, FALLBACK_ICON } from "./catalog";
+import { resolveService, resolveIconPath, FALLBACK_ICON } from "./catalog";
 
 export interface ParsedNode {
   id: string;
@@ -47,7 +47,10 @@ export interface ParseResult {
   title?: string;
 }
 
-const CONNECTOR = /\s*(<->|<>|-->|\.\.>|->|--|>)\s*/;
+// Longest alternatives first so e.g. `<-->` never splits on its inner `-->`.
+const CONNECTOR = /\s*(<-->|<->|<>|<--|-->|\.\.>|<-|->|--|>)\s*/;
+/** Connectors whose arrowhead points at the SOURCE — endpoints get swapped. */
+const REVERSED_CONNECTORS = new Set(["<--", "<-"]);
 const MERMAID_HEADER = /^(flowchart|graph)\b\s*(LR|RL|TB|TD|BT)?\s*;?\s*$/i;
 const MERMAID_CONN = /\s*(<-{1,3}>|-\.+->|={2,3}>|-{2,3}>|-{3}|~{3})\s*/;
 const MERMAID_IGNORE = /^(%%|classDef\b|class\b|style\b|linkStyle\b|click\b|accTitle|accDescr|direction\b)/i;
@@ -83,12 +86,15 @@ function parseAttrs(raw: string): { text: string; icon?: string; color?: string;
 }
 
 const resolveIcon = (name: string) =>
-  resolveService(name.replace(/[-_]+/g, " ")) ?? resolveService(name);
+  // graphics-relative path refs ("azure/databases/SQL-Server") resolve losslessly
+  (name.includes("/") ? resolveIconPath(name) : undefined) ??
+  resolveService(name.replace(/[-_]+/g, " ")) ??
+  resolveService(name);
 
 const toColor = (c?: string): string | undefined =>
   c ? (c.startsWith("#") ? c : NAMED_COLORS[c.toLowerCase()]) : undefined;
 
-const GROUP_KINDS = new Set([
+export const GROUP_KINDS = new Set([
   "group", "vpc", "subnet", "region", "az", "zone", "account", "cloud",
   "cluster", "sg", "security-group", "securitygroup", "container", "box",
 ]);
@@ -100,8 +106,45 @@ const NAMED_COLORS: Record<string, string> = {
   pink: "#DB2777", gray: "#64748B", grey: "#64748B",
 };
 
+/** djb2-xor, base36 — a stable fallback id for text with no letters/digits we keep. */
+function hash36(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i += 1) {
+    h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  }
+  return h.toString(36);
+}
+
 function slug(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  const s = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/(^-|-$)/g, "");
+  return s || `n-${hash36(text)}`;
+}
+
+/** Splits on a single-char separator, ignoring separators inside `[]`, `()`, `{}`. */
+function splitOutsideBrackets(text: string, sep: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of text) {
+    if (ch === "[" || ch === "(" || ch === "{") depth += 1;
+    else if (ch === "]" || ch === ")" || ch === "}") depth = Math.max(0, depth - 1);
+    if (ch === sep && depth === 0) {
+      parts.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  parts.push(cur);
+  return parts;
+}
+
+/** Replaces `[...]` spans with same-length whitespace so index math still lines up. */
+function maskBrackets(text: string): string {
+  return text.replace(/\[[^\]]*\]/g, (m) => " ".repeat(m.length));
 }
 
 /**
@@ -124,10 +167,11 @@ export function parseDiagram(input: string): ParseResult {
   const groups = new Map<string, ParsedGroup>();
   const edges: ParsedEdge[] = [];
   const warnings: string[] = [];
-  const seenEdges = new Set<string>();
+  const seenEdges = new Map<string, ParsedEdge>();
   const groupStack: string[] = [];
   let seq = 0;
   let lineNo = -1;
+  let sawStatement = false;
   let mermaidMode = false;
   let direction: "LR" | "TB" | undefined;
   let title: string | undefined;
@@ -140,10 +184,14 @@ export function parseDiagram(input: string): ParseResult {
     opts: { label?: string; dashed?: boolean; dotted?: boolean; bidirectional?: boolean; color?: string },
   ) => {
     const key = `${source.id}|${opts.dashed}|${opts.dotted}|${opts.bidirectional}|${target.id}|${opts.label ?? ""}`;
-    if (seenEdges.has(key)) return;
-    seenEdges.add(key);
+    const existing = seenEdges.get(key);
+    if (existing) {
+      // still deduped, but a repeat that adds/changes [color] wins
+      if (opts.color) existing.color = opts.color;
+      return;
+    }
     seq += 1;
-    edges.push({
+    const edge: ParsedEdge = {
       id: `e-${seq}-${source.id}-${target.id}`,
       source: source.id,
       target: target.id,
@@ -154,7 +202,9 @@ export function parseDiagram(input: string): ParseResult {
       seq,
       color: opts.color,
       line: lineNo,
-    });
+    };
+    seenEdges.set(key, edge);
+    edges.push(edge);
   };
 
   // Mermaid node token: `id[Label]`, `id(Label)`, `id((Label))`, `id{Label}`, or bare `id`
@@ -167,6 +217,11 @@ export function parseDiagram(input: string): ParseResult {
     if (!m) return null;
     const id = slug(m[1]);
     if (!id) return null;
+    // An endpoint naming a subgraph refers to the group, mirroring getNode
+    if (groups.has(`g-${id}`)) return groups.get(`g-${id}`)!;
+    for (const g of groups.values()) {
+      if (g.label.toLowerCase() === m[1].trim().toLowerCase()) return g;
+    }
     const existing = nodes.get(id);
     const label = (m[3] ?? "").replace(/<br\s*\/?>/gi, " ").replace(/"/g, "").trim() || m[1];
     if (existing) {
@@ -244,16 +299,20 @@ export function parseDiagram(input: string): ParseResult {
     lineNo += 1;
     let line = rawLine.trim();
     if (!line || line.startsWith("#") || line.startsWith("//")) continue;
+    const isFirstStatement = !sawStatement;
+    sawStatement = true;
 
     // ---- Eraser-style title directive ----
+    // Only a directive when the line isn't itself an edge (`Title Page -> Home`)
+    // or a group opener (`Title Block {`).
     const titleMatch = line.match(/^title\s+(.+)$/i);
-    if (titleMatch && !mermaidMode) {
+    if (titleMatch && !mermaidMode && !CONNECTOR.test(line) && !line.endsWith("{")) {
       title = titleMatch[1].trim().replace(/^"|"$/g, "");
       continue;
     }
 
-    // ---- Mermaid flowchart dialect ----
-    const header = line.match(MERMAID_HEADER);
+    // ---- Mermaid flowchart dialect (header only counts as the first statement) ----
+    const header = isFirstStatement ? line.match(MERMAID_HEADER) : null;
     if (header) {
       mermaidMode = true;
       const dir = (header[2] ?? "").toUpperCase();
@@ -267,7 +326,14 @@ export function parseDiagram(input: string): ParseResult {
         const raw = sub[1].trim();
         const titled = raw.match(/^[\w.-]+\s*\[(.+)\]$/);
         const label = (titled ? titled[1] : raw).replace(/"/g, "").trim();
-        const id = `g-${slug(label)}`;
+        let id = `g-${slug(label)}`;
+        const existingGroup = groups.get(id);
+        if (existingGroup && existingGroup.parent !== currentParent()) {
+          // same label under a different parent — keep both groups distinct
+          let n = 2;
+          while (groups.has(`${id}-${n}`)) n += 1;
+          id = `${id}-${n}`;
+        }
         if (!groups.has(id)) {
           groups.set(id, { id, label, kind: "group", parent: currentParent(), line: lineNo });
         }
@@ -278,11 +344,13 @@ export function parseDiagram(input: string): ParseResult {
         if (groupStack.length) groupStack.pop();
         continue;
       }
-      let mLabel: string | undefined;
-      const body = line.replace(/\|([^|]*)\|/g, (_, l: string) => {
-        mLabel = mLabel ?? l.replace(/"/g, "").trim();
-        return " ";
-      });
+      // Rewrite inline-text links (`A -- yes --> B`, `-. t .->`, `== t ==>`) to
+      // pipe form so the connector split below sees plain arrows. Tempered
+      // patterns leave bare `-->`/`-.->`/`==>` (and chains of them) untouched.
+      const body = line
+        .replace(/--\s*((?:(?!--)[^|>])+?)\s*-->/g, "-->|$1|")
+        .replace(/-\.\s*((?:(?!\.->)[^|>])+?)\s*\.->/g, "-.->|$1|")
+        .replace(/==\s*((?:(?!==)[^|>])+?)\s*==>/g, "==>|$1|");
       const mParts = body.split(MERMAID_CONN);
       if (mParts.length === 1) {
         const n = mermaidNode(mParts[0]);
@@ -295,12 +363,19 @@ export function parseDiagram(input: string): ParseResult {
       for (let i = 0; i + 2 < mParts.length; i += 2) {
         const conn = mParts[i + 1];
         if (!conn) continue;
-        const sources = mParts[i].split("&").map(mermaidNode).filter((n) => n !== null);
-        const targets = mParts[i + 2].split("&").map(mermaidNode).filter((n) => n !== null);
+        // `|label|` right after a connector belongs to THIS hop only
+        let hopLabel: string | undefined;
+        const lm = mParts[i + 2].match(/^\|([^|]*)\|\s*/);
+        if (lm) {
+          hopLabel = lm[1].replace(/"/g, "").trim() || undefined;
+          mParts[i + 2] = mParts[i + 2].slice(lm[0].length);
+        }
+        const sources = splitOutsideBrackets(mParts[i], "&").map(mermaidNode).filter((n) => n !== null);
+        const targets = splitOutsideBrackets(mParts[i + 2], "&").map(mermaidNode).filter((n) => n !== null);
         for (const s of sources) {
           for (const t of targets) {
             pushEdge(s, t, {
-              label: mLabel,
+              label: hopLabel,
               dotted: conn.includes("."),
               bidirectional: conn.startsWith("<"),
             });
@@ -335,7 +410,14 @@ export function parseDiagram(input: string): ParseResult {
       }
       if (kind === "securitygroup" || kind === "sg") kind = "security-group";
       if (kind === "zone") kind = "az";
-      const id = `g-${slug(label)}`;
+      let id = `g-${slug(label)}`;
+      const existingGroup = groups.get(id);
+      if (existingGroup && existingGroup.parent !== currentParent()) {
+        // same label under a different parent — keep both groups distinct
+        let n = 2;
+        while (groups.has(`${id}-${n}`)) n += 1;
+        id = `${id}-${n}`;
+      }
       if (!groups.has(id)) {
         groups.set(id, {
           id,
@@ -350,9 +432,12 @@ export function parseDiagram(input: string): ParseResult {
       continue;
     }
 
-    // ---- explicit color suffix: [red] or [#ff8800] ----
+    const isEdgeLine = CONNECTOR.test(line);
+
+    // ---- explicit color suffix: [red] or [#ff8800] — edge lines only, so a
+    // trailing [word] on a plain node line stays part of the label ----
     let explicitColor: string | undefined;
-    const colorMatch = line.match(/\[([#a-zA-Z0-9]+)\]\s*$/);
+    const colorMatch = isEdgeLine ? line.match(/\[([#a-zA-Z0-9]+)\]\s*$/) : null;
     if (colorMatch) {
       const c = colorMatch[1].toLowerCase();
       explicitColor = c.startsWith("#") ? colorMatch[1] : NAMED_COLORS[c];
@@ -360,11 +445,12 @@ export function parseDiagram(input: string): ParseResult {
       line = line.slice(0, colorMatch.index).trim();
     }
 
-    // ---- edge label ----
+    // ---- edge label: first colon OUTSIDE any [...] attr block ----
     let label: string | undefined;
     let body = line;
-    const colon = line.indexOf(":");
-    if (colon !== -1 && CONNECTOR.test(line.slice(0, colon))) {
+    const masked = maskBrackets(line);
+    const colon = masked.indexOf(":");
+    if (colon !== -1 && CONNECTOR.test(masked.slice(0, colon))) {
       label = line.slice(colon + 1).trim() || undefined;
       body = line.slice(0, colon).trim();
     }
@@ -387,13 +473,14 @@ export function parseDiagram(input: string): ParseResult {
       // comma lists fan out: "A > B, C, D" connects A to each of B, C, D
       const sources = parts[i].split(COMMA_SPLIT).map(getNode).filter((n) => n !== null);
       const targets = parts[i + 2].split(COMMA_SPLIT).map(getNode).filter((n) => n !== null);
+      const reversed = REVERSED_CONNECTORS.has(connector);
       for (const source of sources) {
         for (const target of targets) {
-          pushEdge(source, target, {
+          pushEdge(reversed ? target : source, reversed ? source : target, {
             label,
-            dashed: connector === "-->",
+            dashed: connector === "-->" || connector === "<--" || connector === "<-->",
             dotted: connector === "..>",
-            bidirectional: connector === "<->" || connector === "<>",
+            bidirectional: connector === "<->" || connector === "<>" || connector === "<-->",
             color: explicitColor,
           });
         }
