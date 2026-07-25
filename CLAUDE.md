@@ -32,6 +32,7 @@ Editor state rules (page.tsx):
 - Drafts persist to `localStorage["lumagram:draft:v1"]` (debounced 400ms) and restore on mount.
 - Undo/redo (`⌘Z`/`⇧⌘Z`) uses snapshot stacks in refs; DiagramCanvas calls `onBeforeChange` before structural edits so the parent can snapshot.
 - `highlightLine` must NOT focus the textarea — focus stealing breaks Backspace-to-delete on the canvas.
+- Layout lock (`locked` prop on DiagramCanvas, toggled via the toolbar button / `L` / the pane right-click menu, persisted in the draft): disables node drag, connect, delete, label-drag and the align toolbar — pan/zoom/select stay free.
 
 Key invariants:
 - **Parent nodes must precede children** in the React Flow node array (both layout engines emit pre-order).

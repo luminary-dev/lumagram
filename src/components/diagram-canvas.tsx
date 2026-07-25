@@ -24,6 +24,9 @@ import { toast } from "sonner";
 import {
   Download,
   Loader2,
+  Lock,
+  LockOpen,
+  Maximize,
   AlignStartVertical,
   AlignCenterVertical,
   AlignEndVertical,
@@ -266,6 +269,10 @@ interface DiagramCanvasProps {
    * (delete/connect/drop/rename/icon swap), so the parent can snapshot state for undo.
    */
   onBeforeChange?: () => void;
+  /** Layout lock: panning/zooming stays free, but nodes can't be dragged,
+      connected, deleted or label-rerouted — protects against accidental moves. */
+  locked?: boolean;
+  onLockedChange?: (locked: boolean) => void;
 }
 
 let manualIdCounter = 0;
@@ -280,8 +287,10 @@ export function DiagramCanvas({
   onSelectLine,
   onManualChange,
   onBeforeChange,
+  locked = false,
+  onLockedChange,
 }: DiagramCanvasProps) {
-  const { screenToFlowPosition, flowToScreenPosition } = useReactFlow();
+  const { screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { resolvedTheme } = useTheme();
 
   // right-click icon picker
@@ -645,6 +654,39 @@ export function DiagramCanvas({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [nodes, flowToScreenPosition, openIconMenu]);
 
+  // ---- layout lock: guard against accidental moves while panning around ----
+  const toggleLock = useCallback(() => {
+    const next = !locked;
+    onLockedChange?.(next);
+    toast.info(next ? "Layout locked — pan and zoom freely, nothing moves." : "Layout unlocked.");
+  }, [locked, onLockedChange]);
+
+  // right-click on empty canvas: small context menu (lock toggle, fit view)
+  const [paneMenu, setPaneMenu] = useState<{ x: number; y: number } | null>(null);
+  const handlePaneContextMenu = useCallback((e: React.MouseEvent | MouseEvent) => {
+    e.preventDefault();
+    setRename(null);
+    setIconMenu(null);
+    setPaneMenu({ x: e.clientX, y: e.clientY });
+  }, []);
+
+  // "L" toggles the lock (unless typing)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "l" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      )
+        return;
+      e.preventDefault();
+      toggleLock();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleLock]);
+
   // dragging an edge label sets a waypoint the arrow routes through
   const handleLabelMove = useCallback(
     (edgeId: string, pos: LabelPos | null) =>
@@ -657,8 +699,12 @@ export function DiagramCanvas({
   );
 
   const edgesWithHandlers = useMemo(
-    () => edges.map((e) => ({ ...e, data: { ...e.data, onLabelMove: handleLabelMove } })),
-    [edges, handleLabelMove],
+    () =>
+      edges.map((e) => ({
+        ...e,
+        data: { ...e.data, onLabelMove: locked ? undefined : handleLabelMove },
+      })),
+    [edges, handleLabelMove, locked],
   );
 
   const selectedIds = useMemo(
@@ -736,15 +782,19 @@ export function DiagramCanvas({
         setSelectedEdgeId(null);
         setIconMenu(null);
         setRename(null);
+        setPaneMenu(null);
       }}
       onNodeContextMenu={handleNodeContextMenu}
       onEdgeContextMenu={handleEdgeContextMenu}
+      onPaneContextMenu={handlePaneContextMenu}
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
       }}
       onDrop={handleDrop}
-      deleteKeyCode={["Backspace", "Delete"]}
+      nodesDraggable={!locked}
+      nodesConnectable={!locked}
+      deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
       zoomOnDoubleClick={false}
       fitView
       fitViewOptions={{ padding: 0.15, maxZoom: 1.25 }}
@@ -766,7 +816,30 @@ export function DiagramCanvas({
         maskColor={resolvedTheme === "dark" ? "rgba(11,11,13,0.65)" : "rgba(244,244,245,0.6)"}
       />
       <Panel position="top-right">
-        <ExportButton />
+        <div className="flex items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant={locked ? "default" : "outline"}
+                  size="sm"
+                  aria-label={locked ? "Unlock layout" : "Lock layout"}
+                  aria-pressed={locked}
+                  onClick={toggleLock}
+                >
+                  {locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+                  {locked ? "Locked" : "Lock"}
+                </Button>
+              }
+            />
+            <TooltipContent>
+              {locked
+                ? "Unlock the layout (L) — allow moving, connecting and deleting"
+                : "Lock the layout (L) — pan without accidentally moving anything"}
+            </TooltipContent>
+          </Tooltip>
+          <ExportButton />
+        </div>
       </Panel>
       {flowColors.length >= 2 && (
         <Panel position="top-left">
@@ -809,7 +882,7 @@ export function DiagramCanvas({
           </div>
         </Panel>
       )}
-      {selectedIds.size >= 2 && (
+      {selectedIds.size >= 2 && !locked && (
         <Panel position="bottom-center">
           <div className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-1 shadow-md">
             {ALIGN_BUTTONS.map(({ op, icon: Icon, title }) => (
@@ -844,6 +917,48 @@ export function DiagramCanvas({
               the dropdown, or drag icons here from the Icons tab and connect them by hand.
             </p>
           </div>
+        </div>
+      )}
+      {paneMenu && (
+        <div
+          role="menu"
+          aria-label="Canvas menu"
+          className="fixed z-50 w-56 rounded-lg border border-border bg-popover p-1 shadow-lg"
+          style={{
+            left: Math.min(paneMenu.x, typeof window !== "undefined" ? window.innerWidth - 236 : paneMenu.x),
+            top: Math.min(paneMenu.y, typeof window !== "undefined" ? window.innerHeight - 100 : paneMenu.y),
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setPaneMenu(null);
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            autoFocus
+            onClick={() => {
+              setPaneMenu(null);
+              toggleLock();
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+          >
+            {locked ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+            {locked ? "Unlock layout" : "Lock layout"}
+            <kbd className="ml-auto rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">L</kbd>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setPaneMenu(null);
+              fitView({ padding: 0.15, maxZoom: 1.25, duration: 300 });
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+          >
+            <Maximize className="h-3.5 w-3.5" />
+            Fit view
+          </button>
         </div>
       )}
       {rename && (

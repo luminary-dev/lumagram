@@ -555,6 +555,9 @@ export default function EditorPage() {
       .catch(() => toast.error("Couldn't access the clipboard."));
   };
 
+  // layout lock: pan/zoom freely without accidentally moving diagram items
+  const [locked, setLocked] = useState(false);
+
   // manual canvas edits (add/connect/rename/delete/icon swap) sync back into the text
   const [syncCanvas, setSyncCanvas] = useState(true);
   const manualDirty = useRef(false);
@@ -587,6 +590,7 @@ export default function EditorPage() {
       if (typeof d.lineStyle === "string") setLineStyle(d.lineStyle);
       if (typeof d.boxColor === "string") setBoxColor(d.boxColor);
       if (typeof d.syncCanvas === "boolean") setSyncCanvas(d.syncCanvas);
+      if (typeof d.locked === "boolean") setLocked(d.locked);
       if (typeof d.text === "string" && d.text.trim()) {
         setText(d.text);
         generate(d.text, {
@@ -611,14 +615,14 @@ export default function EditorPage() {
       try {
         localStorage.setItem(
           "lumagram:draft:v1",
-          JSON.stringify({ text, direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, syncCanvas }),
+          JSON.stringify({ text, direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, syncCanvas, locked }),
         );
       } catch {
         /* storage full/unavailable */
       }
     }, 400);
     return () => clearTimeout(id);
-  }, [text, direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, syncCanvas]);
+  }, [text, direction, showNumbers, arrowColor, arrowType, lineStyle, boxColor, syncCanvas, locked]);
 
   // ---- undo / redo (⌘Z / ⇧⌘Z) for canvas + text state ----
   const restoreSnapshot = useCallback(
@@ -1097,8 +1101,10 @@ title My Diagram      heading · #, //, %% comments`}</pre>
                       On the canvas: click = spotlight + jump to code · double-click or
                       right-click a label = rename (<code>F2</code>), an icon = change icon
                       (<code>i</code>) · drag from a node dot = draw arrow · Backspace = delete ·
-                      Shift-select = align tools · <code>⌘/Ctrl + Z</code> = undo. Your draft
-                      autosaves in this browser.
+                      Shift-select = align tools · <code>⌘/Ctrl + Z</code> = undo ·{" "}
+                      <code>L</code> (or the Lock button / right-click the canvas) = lock the
+                      layout so panning can&apos;t move anything. Your draft autosaves in this
+                      browser.
                     </p>
                   </div>
 
@@ -1291,6 +1297,8 @@ A -> B [#ff8800]             any hex`}</pre>
               onSelectLine={highlightLine}
               onManualChange={handleManualChange}
               onBeforeChange={pushHistory}
+              locked={locked}
+              onLockedChange={setLocked}
             />
           </ReactFlowProvider>
         </main>
