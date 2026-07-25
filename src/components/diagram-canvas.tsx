@@ -91,25 +91,36 @@ function ExportButton() {
         }
       }
 
-      // clamp resolution so huge diagrams stay under browser canvas limits
-      // (~16M px area / 16384 px per side in Safari)
-      const pixelRatio = Math.max(
-        0.5,
-        Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16384 / Math.max(width, height)),
+      // Render as sharp as the browser allows: target 3x, clamped to canvas
+      // limits (~150M px area / 16k per side). If the browser still refuses
+      // (e.g. iOS Safari), retry at progressively lower ratios.
+      const idealRatio = Math.max(
+        1,
+        Math.min(3, Math.sqrt(150_000_000 / (width * height)), 16_000 / Math.max(width, height)),
       );
-      if (pixelRatio < 2) toast.info("Large diagram — exported at reduced resolution.");
-
-      const dataUrl = await toPng(viewportEl, {
-        backgroundColor,
-        width,
-        height,
-        pixelRatio,
-        style: {
-          width: `${width}px`,
-          height: `${height}px`,
-          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
-        },
-      });
+      let dataUrl = "";
+      let usedRatio = idealRatio;
+      for (const ratio of [idealRatio, idealRatio / 1.5, idealRatio / 2, 1]) {
+        try {
+          dataUrl = await toPng(viewportEl, {
+            backgroundColor,
+            width,
+            height,
+            pixelRatio: ratio,
+            style: {
+              width: `${width}px`,
+              height: `${height}px`,
+              transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+            },
+          });
+          usedRatio = ratio;
+          if (dataUrl && dataUrl.length > 200) break; // guard against silently blank canvases
+        } catch {
+          /* canvas too large on this browser — try smaller */
+        }
+      }
+      if (!dataUrl || dataUrl.length <= 200) throw new Error("export produced an empty image");
+      if (usedRatio < 2) toast.info("Very large diagram — exported at reduced resolution.");
 
       const title = nodes.find((n) => n.type === "title");
       const slug = String(title?.data.label ?? "")
@@ -394,9 +405,90 @@ export function DiagramCanvas({
             n.id === node.id ? { ...n, data: { ...n.data, boxed: !n.data.boxed } } : n,
           ),
         );
+        // toggling the box moves the node's arrow anchors (icon edge <-> box
+        // edge) — drop precomputed ELK routes so arrows reattach correctly
+        onEdgesChange((current) =>
+          current.map((e) =>
+            e.data?.points && (e.source === node.id || e.target === node.id)
+              ? { ...e, data: { ...e.data, points: undefined, elkLabel: undefined } }
+              : e,
+          ),
+        );
       }, 230);
     },
-    [onNodesChange, onSelectLine, cancelPendingClick],
+    [onNodesChange, onEdgesChange, onSelectLine, cancelPendingClick],
+  );
+
+  // When a node is dropped, grow every ancestor group so its children stay
+  // inside (with the same padding ELK uses). Growing left/up shifts the group
+  // origin and compensates children, so nothing moves visually.
+  const GROUP_PAD = 28;
+  const GROUP_HEADER = 56;
+  const handleNodeDragStop = useCallback(
+    (_: unknown, __: Node, dragged: Node[]) => {
+      // compute from the settled nodes prop (drag positions are already applied)
+      let next = nodes;
+      const touchedGroups: string[] = [];
+      const idOf = () => new Map(next.map((n) => [n.id, n]));
+      const pending = new Set(
+        dragged.map((d) => idOf().get(d.id)?.parentId).filter((p): p is string => !!p),
+      );
+      const seen = new Set<string>();
+      while (pending.size) {
+        const groupId: string = pending.values().next().value!;
+        pending.delete(groupId);
+        if (seen.has(groupId)) continue;
+        seen.add(groupId);
+        const group = idOf().get(groupId);
+        if (!group || group.type !== "group") continue;
+        const children = next.filter((n) => n.parentId === groupId);
+        if (children.length === 0) continue;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const c of children) {
+          const s = nodeSize(c);
+          minX = Math.min(minX, c.position.x);
+          minY = Math.min(minY, c.position.y);
+          maxX = Math.max(maxX, c.position.x + s.w);
+          maxY = Math.max(maxY, c.position.y + s.h);
+        }
+        const dx = Math.min(0, minX - GROUP_PAD);
+        const dy = Math.min(0, minY - GROUP_HEADER);
+        const curW = group.width ?? nodeSize(group).w;
+        const curH = group.height ?? nodeSize(group).h;
+        const newW = Math.max(curW, maxX - dx + GROUP_PAD);
+        const newH = Math.max(curH, maxY - dy + GROUP_PAD);
+        if (dx !== 0 || dy !== 0 || newW !== curW || newH !== curH) {
+          touchedGroups.push(groupId);
+          next = next.map((n) => {
+            if (n.id === groupId) {
+              return {
+                ...n,
+                position: { x: n.position.x + dx, y: n.position.y + dy },
+                width: newW,
+                height: newH,
+              };
+            }
+            if (n.parentId === groupId) {
+              return { ...n, position: { x: n.position.x - dx, y: n.position.y - dy } };
+            }
+            return n;
+          });
+          if (group.parentId) pending.add(group.parentId);
+        }
+      }
+      if (touchedGroups.length === 0) return;
+      const finalNodes = next;
+      onNodesChange(() => finalNodes);
+      // resized/moved groups shift their border anchors — reroute their arrows
+      onEdgesChange((current) =>
+        current.map((e) =>
+          e.data?.points && (touchedGroups.includes(e.source) || touchedGroups.includes(e.target))
+            ? { ...e, data: { ...e.data, points: undefined, elkLabel: undefined } }
+            : e,
+        ),
+      );
+    },
+    [nodes, onNodesChange, onEdgesChange],
   );
 
   const handleEdgeClick = useCallback(
@@ -775,6 +867,7 @@ export function DiagramCanvas({
       onEdgesChange={handleEdgesChange}
       onConnect={handleConnect}
       onNodeClick={handleNodeClick}
+      onNodeDragStop={handleNodeDragStop}
       onEdgeClick={handleEdgeClick}
       onNodeDoubleClick={handleNodeDoubleClick}
       onEdgeDoubleClick={handleEdgeDoubleClick}
