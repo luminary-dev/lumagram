@@ -19,6 +19,25 @@ interface SegmentOpts {
   offset: number;
 }
 
+/** Point halfway along a polyline (by arc length) — labels sit ON the line. */
+function midpointAlong(pts: LabelPos[]): LabelPos {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  let half = total / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (half <= seg && seg > 0) {
+      const t = half / seg;
+      return {
+        x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+        y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t,
+      };
+    }
+    half -= seg;
+  }
+  return pts[pts.length - 1];
+}
+
 /** Polyline through ELK's route points with rounded corners. */
 function roundedPolyline(pts: LabelPos[], radius = 9): string {
   if (pts.length < 2) return "";
@@ -90,8 +109,9 @@ export function EditableEdge(props: EdgeProps) {
   const onLabelMove = data?.onLabelMove as ((edgeId: string, pos: LabelPos | null) => void) | undefined;
 
   const routePoints = data?.points as LabelPos[] | undefined;
-  const elkLabel = data?.elkLabel as LabelPos | undefined;
 
+  // One label standard everywhere: the chip sits centered ON the line, at the
+  // halfway point of whatever path the edge takes (drag it to override).
   let paths: string[];
   let lx: number;
   let ly: number;
@@ -102,23 +122,16 @@ export function EditableEdge(props: EdgeProps) {
     lx = waypoint.x;
     ly = waypoint.y;
   } else if (routePoints && routePoints.length >= 2) {
-    // collision-aware route computed by ELK
+    // collision-aware route computed by ELK (straightened where possible)
     paths = [roundedPolyline(routePoints)];
-    if (elkLabel) {
-      lx = elkLabel.x;
-      ly = elkLabel.y;
-    } else {
-      const mid = routePoints[Math.floor(routePoints.length / 2)];
-      lx = mid.x;
-      ly = mid.y;
-    }
+    const mid = midpointAlong(routePoints);
+    lx = mid.x;
+    ly = mid.y;
   } else {
     const s = segment(variant, sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, opts);
     paths = [s.path];
     lx = s.lx;
-    // stagger midpoint labels a little so labels in a shared corridor don't stack
-    const stagger = typeof data?.line === "number" ? ((data.line as number) % 3) - 1 : 0;
-    ly = s.ly + stagger * 15;
+    ly = s.ly;
   }
 
   const color = (style?.stroke as string) ?? "#1A1A1A";

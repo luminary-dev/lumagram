@@ -1,9 +1,73 @@
 import type { Node, Edge } from "@xyflow/react";
-import { NODE_WIDTH, NODE_HEIGHT } from "./layout";
+import { NODE_WIDTH, NODE_HEIGHT, assignHandles } from "./layout";
 
 export interface RoutePoint {
   x: number;
   y: number;
+}
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// The icon inside an aws node: 44px square centered at x=88, top at 8px —
+// matches the handle geometry in aws-node.tsx (ICON_EDGE_INSET/ICON_CENTER_Y).
+const ICON_ANCHOR = { left: 60, top: 9, width: NODE_WIDTH - 120, height: 44 };
+
+/** Liang-Barsky: parametric [tEnter, tExit] of a segment against a rect, or null. */
+function clipSegment(
+  a: RoutePoint,
+  b: RoutePoint,
+  r: Rect,
+): { tEnter: number; tExit: number } | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  const edges: Array<[number, number]> = [
+    [-dx, a.x - r.x],
+    [dx, r.x + r.w - a.x],
+    [-dy, a.y - r.y],
+    [dy, r.y + r.h - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) {
+      if (t > t1) return null;
+      if (t > t0) t0 = t;
+    } else {
+      if (t < t0) return null;
+      if (t < t1) t1 = t;
+    }
+  }
+  return { tEnter: t0, tExit: t1 };
+}
+
+const pointAt = (a: RoutePoint, b: RoutePoint, t: number): RoutePoint => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+});
+
+/** Drops bend points that don't change direction (orthogonal routes love these). */
+function simplifyRoute(pts: RoutePoint[]): RoutePoint[] {
+  if (pts.length <= 2) return pts;
+  const out: RoutePoint[] = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = out[out.length - 1];
+    const b = pts[i];
+    const c = pts[i + 1];
+    const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (Math.abs(cross) > 0.5) out.push(b);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
 }
 
 /**
@@ -195,11 +259,76 @@ export async function layoutWithElk(
   };
   emit(undefined);
 
+  // ---- straighten: a direct, unobstructed connection renders as a straight
+  // line from icon/box edge to icon/box edge instead of an orthogonal detour ----
+  const nodeRect = (id: string): Rect | undefined => {
+    const abs = absOffset.get(id);
+    const pos = positioned.get(id);
+    if (!abs || !pos) return undefined;
+    return { x: abs.x, y: abs.y, w: pos.width, h: pos.height };
+  };
+  // where arrows should visually attach: the icon for plain nodes, the whole box for groups
+  const anchorRect = (id: string): Rect | undefined => {
+    const n = byId.get(id);
+    const r = nodeRect(id);
+    if (!n || !r) return undefined;
+    if (n.type !== "aws") return r;
+    return { x: r.x + ICON_ANCHOR.left, y: r.y + ICON_ANCHOR.top, w: ICON_ANCHOR.width, h: ICON_ANCHOR.height };
+  };
+  const center = (r: Rect): RoutePoint => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const inflate = (r: Rect, m: number): Rect => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
+
+  // parallel edges between the same pair keep their ELK-separated routes —
+  // straightening both would stack them on the same line
+  const pairCount = new Map<string, number>();
+  for (const e of edges) {
+    const key = [e.source, e.target].sort().join("|");
+    pairCount.set(key, (pairCount.get(key) ?? 0) + 1);
+  }
+
+  for (const e of edges) {
+    const route = routed.get(e.id);
+    if (!route) continue;
+    route.points = simplifyRoute(route.points);
+    if ((pairCount.get([e.source, e.target].sort().join("|")) ?? 0) > 1) continue;
+    const sRect = anchorRect(e.source);
+    const tRect = anchorRect(e.target);
+    if (!sRect || !tRect) continue;
+    const a = center(sRect);
+    const b = center(tRect);
+    // blocked by any node that isn't an endpoint or an enclosing group?
+    const sAncestors = new Set(chainOf(e.source));
+    const tAncestors = new Set(chainOf(e.target));
+    let blocked = false;
+    for (const n of nodes) {
+      if (n.id === e.source || n.id === e.target) continue;
+      if (n.type === "title") continue;
+      if (n.type === "group" && (sAncestors.has(n.id) || tAncestors.has(n.id))) continue;
+      const r = nodeRect(n.id);
+      if (!r) continue;
+      const hit = clipSegment(a, b, inflate(r, 6));
+      if (hit && hit.tExit > 0 && hit.tEnter < 1) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+    // clip the center-to-center segment to the anchor boundaries so the
+    // arrowhead lands exactly on the icon/box edge
+    const sClip = clipSegment(a, b, sRect);
+    const tClip = clipSegment(a, b, tRect);
+    if (!sClip || !tClip || tClip.tEnter <= sClip.tExit) continue; // overlapping anchors
+    route.points = [pointAt(a, b, sClip.tExit), pointAt(a, b, tClip.tEnter)];
+    route.label = undefined;
+  }
+
   const outEdges = edges.map((e) => {
     const route = routed.get(e.id);
     if (!route) return e;
     return { ...e, data: { ...e.data, points: route.points, elkLabel: route.label } };
   });
 
-  return { nodes: outNodes, edges: outEdges };
+  // fan connections across distinct handles — this is what invalidated edges
+  // (drag, box toggle) fall back to, so they must not stack on one point
+  return assignHandles(outNodes, outEdges);
 }
