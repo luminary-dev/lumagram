@@ -1,70 +1,295 @@
 /* ---------------------------------------------------------------------------
-   Lumagram cover page — scoped styles (imported only by src/app/page.tsx).
-   Uses design tokens from globals.css exclusively; no hardcoded brand hexes.
+   Lumagram cover page — port of the "Lumagram Landing v2" design export.
+   Imported only by src/app/page.tsx. Colors come from globals.css tokens
+   (--background/--foreground/--card/--primary/--muted/--border …); the one
+   design-specific extra (--hair) is scoped here as --cv-hair.
 --------------------------------------------------------------------------- */
 
-/* Scroll reveal: fade + rise, staggered via inline transition-delay */
-.cover-reveal {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+.cv-root {
+  --cv-hair: rgba(0, 0, 0, 0.12);
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
 }
-.cover-reveal.is-visible {
+.dark .cv-root {
+  --cv-hair: rgba(255, 255, 255, 0.14);
+}
+
+.cv-root a {
+  color: inherit;
+  text-decoration: none;
+}
+.cv-root a:hover {
+  color: var(--primary);
+}
+.cv-root a:focus-visible,
+.cv-root button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------- reveal on scroll (.rv) */
+.rv {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rv.is-visible {
   opacity: 1;
   transform: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .cover-reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
+
+/* ------------------------------------------- CTA pill (accent fill rises) */
+.pill {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pill:hover {
+  transform: translateY(-2px);
+}
+.pill-fill {
+  position: absolute;
+  inset: 0;
+  transform: translateY(100%);
+  background: var(--primary);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pill:hover .pill-fill {
+  transform: translateY(0);
+}
+.pill-label {
+  position: relative;
+  z-index: 10;
+  transition: color 0.3s;
+}
+.pill-arrow {
+  position: relative;
+  z-index: 10;
+  transition:
+    color 0.3s,
+    transform 0.3s;
+}
+.pill:hover .pill-label,
+.pill:hover .pill-arrow {
+  color: var(--primary-foreground);
+}
+.pill:hover .pill-arrow {
+  transform: translateX(4px);
 }
 
-/* Dot-grid canvas texture — echoes the editor's 20px dot canvas, fading out
-   toward the edges with a radial mask. */
-.cover-dots {
+/* --------------------------------------------- demo diagram build-in */
+.demo-node {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition:
+    opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.demo-node.on {
+  opacity: 1;
+  transform: none;
+}
+.demo-edge {
+  opacity: 0;
+  transition: opacity 0.4s ease 0.12s;
+}
+.demo-edge.on {
+  opacity: 1;
+}
+.demo-edge path.draw {
+  stroke-dasharray: 34;
+  stroke-dashoffset: 34;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.1s;
+}
+.demo-edge.on path.draw {
+  stroke-dashoffset: 0;
+}
+
+/* --------------------------------------------------------- typing caret */
+@keyframes cv-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.caret {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  translate: 0 2px;
+  background: var(--primary);
+  animation: cv-caret 1s steps(1) infinite;
+}
+
+/* ------------------------------------------------------------- dot grid */
+@keyframes cv-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 20px 20px;
+  }
+}
+.dots {
   background-image: radial-gradient(
-    color-mix(in oklab, var(--foreground) 16%, transparent) 1px,
+    color-mix(in oklab, var(--foreground) 18%, transparent) 1px,
     transparent 1px
   );
   background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(
-    ellipse 85% 90% at 50% 35%,
-    black 30%,
-    transparent 75%
-  );
-  mask-image: radial-gradient(
-    ellipse 85% 90% at 50% 35%,
-    black 30%,
-    transparent 75%
-  );
+}
+.dots-drift {
+  animation: cv-drift 6s linear infinite;
 }
 
-/* Soft accent glow behind the hero headline */
-.cover-glow {
-  background: radial-gradient(closest-side, var(--primary), transparent 72%);
-  opacity: 0.1;
-  filter: blur(64px);
+/* ------------------------------------------------------ small utilities */
+.tabbtn {
+  cursor: pointer;
+}
+.rowhi {
+  transition: background-color 0.2s;
+}
+.rowhi:hover {
+  background: color-mix(in oklab, var(--primary) 7%, transparent);
+}
+.ul {
+  position: relative;
+}
+.ul::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 1px;
+  width: 100%;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ul:hover::after {
+  transform: scaleX(1);
 }
 
-/* Slow pulse on the hero chip's accent dot */
-@keyframes cover-chip-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 55%, transparent);
+/* ------------------------------------------- layout grids (+ responsive) */
+/* Variant A — studio mockup: source pane | canvas */
+.cv-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  min-height: 340px;
+}
+.cv-studio-src {
+  border-right: 1px solid var(--border);
+}
+/* Variant A — stats strip */
+.cv-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* Variant A — syntax card: code | cheats */
+.cv-syntax-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.cv-syntax-left {
+  border-right: 1px solid var(--border);
+}
+/* Variant B — numbered left rail */
+.cv-b-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 84px) minmax(0, 1fr);
+}
+.cv-b-railbar {
+  border-right: 1px solid var(--cv-hair);
+}
+.cv-b-body {
+  padding-left: 32px;
+}
+.cv-b-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 48px;
+  align-items: start;
+}
+.cv-b-compile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: stretch;
+}
+.cv-b-ref-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .cv-studio-grid {
+    grid-template-columns: 1fr;
   }
-  70% {
-    box-shadow: 0 0 0 7px transparent;
+  .cv-studio-src {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cv-syntax-grid {
+    grid-template-columns: 1fr;
+  }
+  .cv-syntax-left {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cv-b-hero-grid,
+  .cv-b-compile-grid,
+  .cv-b-ref-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
 }
-.cover-chip-dot {
-  animation: cover-chip-pulse 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+@media (max-width: 700px) {
+  .cv-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cv-b-rail {
+    grid-template-columns: minmax(0, 40px) minmax(0, 1fr);
+  }
+  .cv-b-body {
+    padding-left: 18px;
+  }
 }
+
+/* ------------------------------------------------------- reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .cover-chip-dot {
+  .rv,
+  .pill,
+  .pill-fill,
+  .pill-label,
+  .pill-arrow,
+  .demo-node,
+  .demo-edge,
+  .demo-edge path.draw,
+  .ul::after,
+  .rowhi {
+    transition: none;
+  }
+  .rv {
+    opacity: 1;
+    transform: none;
+  }
+  .demo-node,
+  .demo-edge {
+    opacity: 1;
+    transform: none;
+  }
+  .demo-edge path.draw {
+    stroke-dashoffset: 0;
+  }
+  .caret,
+  .dots-drift {
     animation: none;
   }
 }

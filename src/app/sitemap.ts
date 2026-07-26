@@ -12,5 +12,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.9,
     },
+    {
+      url: "https://lumagram.luminary-dev.xyz/docs",
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
   ];
 }

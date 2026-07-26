@@ -1,0 +1,789 @@
+/* Lumagram /docs — ported from "Lumagram Docs.dc.html".
+   Design tokens map onto the app's globals.css tokens (class-based dark mode):
+   --bg → --background · --fg → --foreground · --card → --card ·
+   --primary → --primary · --primary-fg → --primary-foreground ·
+   --muted → --muted · --muted-fg → --muted-foreground · --border → --border.
+   Design-only extras (the hairline row divider) stay scoped here. */
+
+.ld-root {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  --ld-hair: rgba(0, 0, 0, 0.12);
+}
+.dark .ld-root {
+  --ld-hair: rgba(255, 255, 255, 0.14);
+}
+
+.ld-root a {
+  color: inherit;
+  text-decoration: none;
+}
+.ld-root a:hover {
+  color: var(--primary);
+}
+.ld-root a:focus-visible,
+.ld-root button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ld-container {
+  margin: 0 auto;
+  max-width: 1240px;
+  padding-left: 28px;
+  padding-right: 28px;
+}
+
+/* ---------- reveal ---------- */
+.ld-rv {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ld-rv.is-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-rv {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ld-pill,
+  .ld-pill-fill,
+  .ld-pill-label,
+  .ld-pill-arrow,
+  .ld-ul::after,
+  .ld-rowhi,
+  .ld-toclink {
+    transition: none !important;
+  }
+}
+
+/* ---------- header ---------- */
+.ld-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--background) 84%, transparent);
+  backdrop-filter: blur(12px);
+}
+.ld-header-inner {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  gap: 14px;
+}
+.ld-wordmark {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.ld-wordmark span,
+.ld-dot {
+  color: var(--primary);
+}
+.ld-header-divider {
+  width: 1px;
+  height: 15px;
+  background: var(--border);
+}
+.ld-crumb {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.ld-crumb-muted {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ld-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ld-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.ld-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-foreground);
+}
+.ld-root a.ld-btn-primary:hover {
+  color: var(--primary-foreground);
+  filter: brightness(1.05);
+}
+
+/* ---------- hero ---------- */
+.ld-hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.ld-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 18%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 25% 10%, black 15%, transparent 70%);
+  mask-image: radial-gradient(ellipse 70% 80% at 25% 10%, black 15%, transparent 70%);
+}
+.ld-hero-inner {
+  position: relative;
+  padding-top: 64px;
+  padding-bottom: 52px;
+}
+.ld-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+}
+.ld-h1 {
+  margin: 18px 0 0;
+  max-width: 22ch;
+  font-size: clamp(40px, 5vw, 66px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.ld-lede {
+  margin: 18px 0 0;
+  max-width: 60ch;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.ld-chips {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ld-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 8px 15px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.ld-chip strong {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* ---------- body layout ---------- */
+.ld-body {
+  display: grid;
+  grid-template-columns: minmax(0, 214px) minmax(0, 1fr);
+  gap: 0;
+}
+.ld-aside {
+  border-right: 1px solid var(--border);
+  padding: 40px 24px 60px 0;
+}
+.ld-aside-sticky {
+  position: sticky;
+  top: 88px;
+}
+.ld-aside-label {
+  padding-left: 14px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+}
+.ld-toc {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+}
+.ld-toclink {
+  display: block;
+  border-left: 2px solid transparent;
+  padding: 6px 0 6px 12px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+.ld-root a.ld-toclink:hover {
+  border-left-color: var(--primary);
+  color: var(--foreground);
+}
+.ld-main {
+  padding: 40px 0 96px 44px;
+  max-width: 860px;
+  min-width: 0;
+}
+.ld-section {
+  scroll-margin-top: 92px;
+}
+.ld-section + .ld-section {
+  margin-top: 64px;
+}
+
+/* ---------- section typography ---------- */
+.ld-h2 {
+  margin: 12px 0 0;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.ld-p {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+}
+.ld-p code,
+.ld-note code {
+  font-family: var(--font-mono);
+  color: var(--primary);
+}
+
+/* ---------- cards & code ---------- */
+.ld-card {
+  margin-top: 22px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--card);
+}
+.ld-card-head {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 18px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+}
+.ld-pre {
+  margin: 0;
+  padding: 20px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ld-pre-sm {
+  font-size: 13px;
+}
+.ld-k {
+  color: var(--primary);
+}
+.ld-kb {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* ---------- steps ---------- */
+.ld-steps {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ld-step {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 18px;
+}
+.ld-step-n {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.ld-step h3 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ld-step p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+
+/* ---------- split panels (nodes / groups / dialects) ---------- */
+.ld-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 0;
+}
+.ld-split-half {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.ld-split > :first-child {
+  border-right: 1px solid var(--border);
+}
+.ld-preview {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--muted);
+}
+.ld-prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 9px 12px;
+}
+.ld-prow img {
+  width: 26px;
+  height: 26px;
+}
+.ld-prow-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ld-prow code {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+/* ---------- reference rows ---------- */
+.ld-rows {
+  margin: 0;
+}
+.ld-rowhi {
+  transition: background-color 0.2s;
+}
+.ld-rowhi:hover {
+  background: color-mix(in oklab, var(--primary) 7%, transparent);
+}
+.ld-row {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: baseline;
+  border-bottom: 1px solid var(--ld-hair);
+  padding: 13px 20px;
+  margin: 0;
+}
+.ld-rows > .ld-row:last-child {
+  border-bottom: 0;
+}
+.ld-row dt,
+.ld-row-term {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.ld-row dd,
+.ld-row-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.ld-row-wide {
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  padding: 15px 20px;
+}
+.ld-row-wide dt {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+/* ---------- groups panel ---------- */
+.ld-panel {
+  padding: 20px;
+}
+.ld-panel-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+}
+.ld-kws {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ld-kw {
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--primary) 32%, transparent);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.ld-panel-note {
+  margin: 18px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+
+/* ---------- dialect tabs ---------- */
+.ld-tabs {
+  margin-top: 22px;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  width: max-content;
+  max-width: 100%;
+}
+.ld-tab {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.ld-tab[aria-selected="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.ld-dialect-card {
+  margin-top: 16px;
+}
+.ld-dialect-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  padding: 11px 18px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+}
+.ld-dialect-head span:last-child {
+  color: var(--primary);
+}
+.ld-dialect-pre {
+  min-height: 220px;
+}
+.ld-dialect-side {
+  padding: 18px 20px;
+}
+.ld-note {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.ld-cheats {
+  border-top: 1px solid var(--ld-hair);
+  margin: 0;
+}
+.ld-cheat {
+  display: grid;
+  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  border-bottom: 1px solid var(--ld-hair);
+  padding: 10px 6px;
+  margin: 0;
+}
+.ld-cheat dt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.ld-cheat dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+/* ---------- canvas cards ---------- */
+.ld-canvas-grid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ld-icon-chip {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+.ld-canvas-card h3 {
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ld-canvas-card p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.ld-canvas-card p code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--foreground);
+}
+
+/* ---------- CTA ---------- */
+.ld-cta {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
+  background: color-mix(in oklab, var(--primary) 9%, transparent);
+  padding: 44px 36px;
+}
+.ld-cta h2 {
+  margin: 0;
+  max-width: 24ch;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.ld-cta-actions {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+/* ---------- pill button ---------- */
+.ld-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--foreground);
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--background);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ld-pill:hover {
+  transform: translateY(-2px);
+}
+.ld-pill-lg {
+  gap: 10px;
+  padding: 17px 32px;
+  font-size: 16px;
+}
+.ld-pill-fill {
+  position: absolute;
+  inset: 0;
+  transform: translateY(100%);
+  background: var(--primary);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ld-pill:hover .ld-pill-fill {
+  transform: translateY(0);
+}
+.ld-pill-label,
+.ld-pill-arrow {
+  position: relative;
+  z-index: 10;
+  transition:
+    color 0.3s,
+    transform 0.3s;
+}
+.ld-root a.ld-pill:hover .ld-pill-label,
+.ld-root a.ld-pill:hover .ld-pill-arrow,
+.ld-root a.ld-pill:hover {
+  color: var(--primary-foreground);
+}
+.ld-pill:hover .ld-pill-arrow {
+  transform: translateX(4px);
+}
+.ld-aside .ld-pill {
+  margin-top: 26px;
+}
+
+/* ---------- underline link ---------- */
+.ld-ul {
+  position: relative;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ld-ul::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 1px;
+  width: 100%;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ld-ul:hover::after {
+  transform: scaleX(1);
+}
+
+/* ---------- footer ---------- */
+.ld-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding: 18px 28px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.ld-footer p {
+  margin: 0;
+}
+.ld-footer-brand {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--foreground);
+}
+.ld-root a.ld-footer-link {
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ---------- responsive (the export had none; grids collapse sensibly) ---------- */
+@media (max-width: 1023px) {
+  .ld-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ld-aside {
+    display: none;
+  }
+  .ld-main {
+    padding-left: 0;
+  }
+}
+@media (max-width: 767px) {
+  .ld-steps,
+  .ld-canvas-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ld-split,
+  .ld-split-half {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ld-split > :first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ld-h2 {
+    font-size: 28px;
+  }
+  .ld-cta {
+    padding: 32px 24px;
+  }
+  .ld-cta h2 {
+    font-size: 30px;
+  }
+  .ld-row,
+  .ld-row-wide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ld-hero-inner {
+    padding-top: 48px;
+    padding-bottom: 40px;
+  }
+  .ld-container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .ld-footer {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 479px) {
+  .ld-header-divider,
+  .ld-crumb-muted {
+    display: none;
+  }
+  .ld-header-inner {
+    gap: 10px;
+  }
+  .ld-btn-primary {
+    padding: 9px 14px;
+  }
+}
