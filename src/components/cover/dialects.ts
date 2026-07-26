@@ -9,10 +9,10 @@ export const SCRIPT =
    which only differed in tag serialization). Paths verified on disk. */
 export const DEMO_ICONS = {
   users: "/graphics/general/shapes/users01.svg",
-  cdn: "/graphics/aws/service/AmazonCloudFront.svg",
-  alb: "/graphics/aws/resource/ElasticLoadBalancingApplicationLoadBalancer.svg",
-  ec2: "/graphics/aws/service/AmazonEC2.svg",
-  rds: "/graphics/aws/service/AmazonRDS.svg",
+  cdn: "/graphics/aws/Networking-Content-Delivery/CloudFront.svg",
+  alb: "/graphics/aws/Networking-Content-Delivery/Elastic-Load-Balancing.svg",
+  ec2: "/graphics/aws/Compute/EC2.svg",
+  rds: "/graphics/aws/Database/RDS.svg",
 } as const;
 
 export type DialectKey = "native" | "eraser" | "mermaid";
@@ -43,7 +43,7 @@ export const DIALECTS: Record<DialectKey, Dialect> = {
       { t: "A --> B", d: "Dashed" },
       {
         t: "Name (service)",
-        d: "Icon by service nickname — fuzzy-resolved against 7,900 marks",
+        d: "Icon by service nickname — fuzzy-resolved against 6,700 marks",
       },
       {
         t: "vpc Prod { … }",
@@ -79,7 +79,7 @@ export const DIALECTS: Record<DialectKey, Dialect> = {
 /** Variant A stats strip. */
 export const STATS = [
   {
-    v: "7,912",
+    v: "6,741",
     k: "official provider marks, dark variants generated for every one",
   },
   { v: "3", k: "input dialects, auto-detected and mixable in one file" },
@@ -93,7 +93,7 @@ export const STATS = [
 /** Variant B spec table. */
 export const SPECS = [
   { k: "input", v: "3 dialects" },
-  { k: "icons", v: "7,912" },
+  { k: "icons", v: "6,741" },
   { k: "layout", v: "ELK layered" },
   { k: "export", v: "PNG" },
   { k: "price", v: "free / MIT" },

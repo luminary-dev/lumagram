@@ -19,35 +19,6 @@ function walk(dir) {
   return out;
 }
 
-// Brand names the camel-case splitter would otherwise mangle.
-const BRAND_FIXES = [
-  ["Elasti Cache", "ElastiCache"], ["Cloud Watch", "CloudWatch"],
-  ["Cloud Front", "CloudFront"], ["Cloud Trail", "CloudTrail"],
-  ["Dynamo DB", "DynamoDB"], ["Document DB", "DocumentDB"],
-  ["Quick Sight", "QuickSight"], ["Open Search", "OpenSearch"],
-  ["Sage Maker", "SageMaker"], ["App Sync", "AppSync"],
-  ["Event Bridge", "EventBridge"], ["App Stream", "AppStream"],
-  ["Code Build", "CodeBuild"], ["Code Pipeline", "CodePipeline"],
-  ["Code Deploy", "CodeDeploy"], ["Code Commit", "CodeCommit"],
-  ["Cloud Formation", "CloudFormation"], ["Cloud Shell", "CloudShell"],
-  ["Cloud HSM", "CloudHSM"], ["Cloud Search", "CloudSearch"],
-  ["Light Sail", "Lightsail"], ["App Flow", "AppFlow"],
-  ["VPCNAT Gateway", "VPC NAT Gateway"], ["VPCInternet Gateway", "VPC Internet Gateway"],
-  ["Mobileclient", "Mobile Client"], ["Git Hub", "GitHub"],
-  ["Identityand", "Identity and"], ["andend", "and end"],
-  ["Family AWSSFTP", "Family SFTP"], ["Family AWSFTPS", "Family FTPS"],
-  ["Family AWSFTP", "Family FTP"], ["Family AWSAS 2", "Family AS2"],
-  ["VPCVPN", "VPC VPN"], ["VPCNAT", "VPC NAT"], ["VPCVPC", "VPC VPC"],
-];
-
-function titleFromCamel(s) {
-  let out = s
-    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
-  for (const [broken, fixed] of BRAND_FIXES) out = out.replace(broken, fixed);
-  return out;
-}
-
 function titleCase(s) {
   const KEEP = new Set(["AI", "ML", "API", "SQL", "IoT", "CDN", "DNS", "VPN", "GKE", "TPU", "OS", "IAM", "SDK", "VM", "HPC"]);
   return s
@@ -58,15 +29,15 @@ function titleCase(s) {
 
 function labelFor(provider, base) {
   if (provider === "brands") return brandsMeta[base]?.title ?? titleCase(base.replace(/[-_]+/g, " "));
-  if (provider === "aws") return titleFromCamel(base).trim();
-  const spaced = base.replace(/[-_]+/g, " ").trim();
-  // title-case fully-lowercase names (gcp, azure docs/patterns, dev, shapes)
+  // aws/azure/gcp (IcePanel sets), dev and general all use separator-delimited
+  // file names; case is already meaningful (EC2, CloudFront, BigQuery, …).
+  const spaced = base
+    .replace(/[-_]+/g, " ")
+    .replace(/(\w)\(/g, "$1 (") // "Policies(WAF)" → "Policies (WAF)"
+    .trim();
+  // title-case fully-lowercase names (dev, shapes)
   return /[A-Z]/.test(spaced) ? spaced : titleCase(spaced);
 }
-
-// AWS's official resource set ships generic actors/objects (User, Email,
-// Camera, Firewall…) — surface those as "general", not AWS.
-const AWS_PREFIX = /^(AWS|Amazon|Elastic Load Balancing|ElasticLoadBalancing)/;
 
 const PROVIDERS = ["aws", "azure", "gcp", "dev", "brands", "general"];
 const entries = [];
@@ -77,16 +48,11 @@ for (const provider of PROVIDERS) {
     if (rel.endsWith("_meta.json")) continue;
     const parts = rel.split("/");
     const base = parts[parts.length - 1].replace(/\.svg$/, "");
-    let category = parts.length > 2 ? parts[1].replace(/[-_]+/g, " ") : provider;
-    let effectiveProvider = provider;
-    if (provider === "aws" && parts[1] === "resource" && !AWS_PREFIX.test(base)) {
-      effectiveProvider = "general";
-      category = "resources";
-    }
+    const category = parts.length > 2 ? parts[1].replace(/[-_]+/g, " ") : provider;
     const entry = {
       p: rel, // path under /graphics
       l: labelFor(provider, base),
-      v: effectiveProvider,
+      v: provider,
       c: category,
     };
     const aka = provider === "brands" ? brandsMeta[base]?.aka : undefined;

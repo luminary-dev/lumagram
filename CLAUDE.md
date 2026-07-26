@@ -43,7 +43,7 @@ Key invariants:
 
 ## Icons
 
-`public/graphics/<provider>/…` — aws (official asset package), azure, gcp, dev (devicon), brands (simple-icons, brand-color-injected at copy time), general (shapes + AWS generic resources). `src/lib/catalog.ts` merges a generated manifest (`icon-manifest.json`) with hand-curated aliases (CURATED — also defines the featured palette). Name resolution collapses to lowercase alphanumerics and strips vendor prefixes. Dark mode swaps entirely-dark icons to `graphics/_dark/` copies via `themedIcon()` (list in `dark-icons.json`).
+`public/graphics/<provider>/…` — aws, azure, gcp are the official vendor service icons via IcePanel's mirrors (aws-icons.com / az-icons.com / gcpicons.com; icons owned by the respective vendors), laid out as `<provider>/<Category>/<Name>.svg` (gcp ships flat, no category folders); dev (devicon), brands (simple-icons, brand-color-injected at copy time), general (generic shapes under `general/shapes/`). `src/lib/catalog.ts` merges a generated manifest (`icon-manifest.json`) with hand-curated aliases (CURATED — also defines the featured palette). Name resolution collapses to lowercase alphanumerics and strips vendor prefixes. Dark mode swaps entirely-dark icons to `graphics/_dark/` copies via `themedIcon()` (list in `dark-icons.json`).
 
 To add icons: drop SVGs in the right folder, add curated aliases if nicknames matter, then run BOTH scripts above and `pnpm check:catalog` — a typo'd curated path silently falls back to the generic server icon. `resolveIconPath()` resolves graphics-relative path refs (`azure/databases/SQL-Server`) for lossless serialize round-trips; `searchCatalog` also matches aliases (k8s, s3…).
 

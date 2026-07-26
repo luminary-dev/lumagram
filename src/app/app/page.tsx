@@ -1185,7 +1185,7 @@ Checkout API (lambda)        your name + a service type
 Runner [icon: python]        explicit icon
 Risky DB [icon: rds, color: red]   tinted label/box`}</pre>
                     <p>
-                      7,900+ icons: every AWS, Azure and Google Cloud service, databases, dev
+                      6,700+ icons: every AWS, Azure and Google Cloud service, databases, dev
                       tools, git/CI, auth providers, socials and SaaS brands, protocol servers
                       (<code>sftp</code>, <code>smtp</code>, <code>vpn</code>, <code>ssh</code>…)
                       and generic shapes. Search them in the <strong>Icons</strong> tab — click to

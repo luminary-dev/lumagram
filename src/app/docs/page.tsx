@@ -44,9 +44,9 @@ const STEPS = [
 
 const NODE_PREVIEW = [
   { src: "/graphics/general/shapes/users01.svg", label: "Users", nick: "users" },
-  { src: "/graphics/aws/service/AmazonCloudFront.svg", label: "CDN", nick: "cloudfront" },
-  { src: "/graphics/aws/service/ElasticLoadBalancing.svg", label: "Public ALB", nick: "alb" },
-  { src: "/graphics/aws/service/AmazonRDS.svg", label: "Store", nick: "rds" },
+  { src: "/graphics/aws/Networking-Content-Delivery/CloudFront.svg", label: "CDN", nick: "cloudfront" },
+  { src: "/graphics/aws/Networking-Content-Delivery/Elastic-Load-Balancing.svg", label: "Public ALB", nick: "alb" },
+  { src: "/graphics/aws/Database/RDS.svg", label: "Store", nick: "rds" },
 ];
 
 const ARROWS = [
@@ -231,7 +231,7 @@ export default function DocsPage() {
               <h2 className="ld-h2">Naming a thing creates it.</h2>
               <p className="ld-p">
                 Any word that appears in an arrow becomes a node. To attach an icon, put a nickname
-                in parentheses — resolution is fuzzy across 7,900+ icons, so <code>rds</code>,{" "}
+                in parentheses — resolution is fuzzy across 6,700+ icons, so <code>rds</code>,{" "}
                 <code>database</code> and <code>db</code> land on the same official mark, while{" "}
                 <code>postgres</code> or <code>github</code> pick their own logos. Prefer an exact
                 pick? <code>Name [icon: x]</code> is explicit. Icons that would vanish on a dark

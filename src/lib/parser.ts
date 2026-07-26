@@ -227,9 +227,17 @@ export function parseDiagram(input: string): ParseResult {
     if (existing) {
       // a later shaped mention upgrades a bare-id placeholder's label
       if (existing.label === m[1] && label !== m[1]) {
+        const wasUnknown = existing.unknown;
         existing.label = label;
         const svc = resolveService(label);
-        if (svc) Object.assign(existing, { icon: svc.icon, serviceLabel: svc.label, unknown: false });
+        if (svc) {
+          Object.assign(existing, { icon: svc.icon, serviceLabel: svc.label, unknown: false });
+          if (wasUnknown) {
+            // retract the stale warning from the bare forward reference
+            const i = warnings.indexOf(`Unknown service "${m[1]}" — using a generic icon.`);
+            if (i !== -1) warnings.splice(i, 1);
+          }
+        }
       }
       return existing;
     }

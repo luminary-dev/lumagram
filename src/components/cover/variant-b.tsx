@@ -162,7 +162,7 @@ export function VariantB() {
                 }}
               >
                 A compiler for cloud architecture. Text in, laid-out diagram
-                out — ELK layered routing, real nested VPCs and subnets, 7,900+
+                out — ELK layered routing, real nested VPCs and subnets, 6,700+
                 official provider marks, PNG export at the size you see.
                 Browser only. No account, no watermark, MIT.
               </p>

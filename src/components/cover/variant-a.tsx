@@ -242,7 +242,7 @@ export function VariantA() {
             >
               Five lines of plain text compile to a laid-out, icon-accurate
               cloud diagram. ELK layered routing, nested VPCs and subnets,
-              7,900+ official AWS / Azure / GCP marks, PNG out. Everything runs
+              6,700+ official AWS / Azure / GCP marks, PNG out. Everything runs
               in the tab you already have open.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
