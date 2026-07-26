@@ -12,7 +12,7 @@ Describe a system in a few lines of text (three dialects supported), draw it wit
   - Native arrow syntax: `Users -> ALB -> EC2 : traffic`, `-->` dashed, `..>` dotted, `<->` bidirectional, fan-outs
   - Eraser.io dialect: `Node [icon: aws-ec2, color: red, label: "…"]`, `A > B: label`, `title …`
   - Mermaid flowcharts: `flowchart LR`, node shapes, `subgraph … end`, `-.->`
-- **6,700+ icons** — the official AWS, Azure, and Google Cloud service icons; databases; AI/ML (OpenAI, Claude, Gemini, PyTorch, HuggingFace, vector DBs); frontend frameworks; auth & security; git/CI; protocol servers (SFTP, SMTP, VPN, SSH); SaaS brands; and generic shapes — searchable with provider and AI filters
+- **7,800+ icons** — the official AWS, Azure, and Google Cloud service icons; databases; AI/ML (OpenAI, Claude, Gemini, PyTorch, HuggingFace, vector DBs); frontend frameworks; auth & security; git/CI; protocol servers (SFTP, SMTP, VPN, SSH); SaaS brands; and generic shapes — searchable with provider and AI filters
 - **Smart layout** — ELK layered engine: hierarchy-aware nested groups (VPC/subnet/region/az/account/cluster/sg), collision-avoiding orthogonal edge routing, inline label placement; dagre fallback
 - **Visual editing with two-way code sync** — drag icons from the palette, draw arrows between nodes, double-click/right-click a label to rename or an icon to swap it, Backspace to delete; every edit rewrites the text (toggleable)
 - **Readable at scale** — flow-color legend to isolate one flow, node spotlight, edge isolation, draggable edge labels that reroute arrows, alignment/distribution toolbar, step numbering
@@ -69,7 +69,7 @@ Web (ec2) --> CloudWatch : logs [gray]
 | `src/lib/layout.ts` | dagre fallback + handle fan-out |
 | `src/lib/serialize.ts` | Canvas → DSL (powers two-way sync and Capture) |
 | `src/components/diagram-canvas.tsx` | React Flow canvas: focus tools, alignment, drag-drop, inline editors, icon picker, export |
-| `public/graphics/` | All 6,700+ SVGs by provider; `_dark/` holds generated dark-theme variants |
+| `public/graphics/` | All 7,800+ SVGs by provider; `_dark/` holds generated dark-theme variants |
 
 **Icon pipeline** — after adding SVGs under `public/graphics/`:
 

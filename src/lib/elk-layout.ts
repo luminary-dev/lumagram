@@ -294,8 +294,22 @@ export async function layoutWithElk(
     const sRect = anchorRect(e.source);
     const tRect = anchorRect(e.target);
     if (!sRect || !tRect) continue;
-    const a = center(sRect);
-    const b = center(tRect);
+    let a = center(sRect);
+    let b = center(tRect);
+    // only straighten axis-aligned connections — diagonals keep their
+    // orthogonal ELK route (diagonal arrows read as sloppy)
+    const ALIGN_TOL = 8;
+    if (Math.abs(a.y - b.y) <= ALIGN_TOL) {
+      const y = (a.y + b.y) / 2;
+      a = { x: a.x, y };
+      b = { x: b.x, y };
+    } else if (Math.abs(a.x - b.x) <= ALIGN_TOL) {
+      const x = (a.x + b.x) / 2;
+      a = { x, y: a.y };
+      b = { x, y: b.y };
+    } else {
+      continue;
+    }
     // blocked by any node that isn't an endpoint or an enclosing group?
     const sAncestors = new Set(chainOf(e.source));
     const tAncestors = new Set(chainOf(e.target));

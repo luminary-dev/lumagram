@@ -33,32 +33,34 @@ export interface Dialect {
 export const DIALECTS: Record<DialectKey, Dialect> = {
   native: {
     name: "native arrow syntax",
-    note: "The default. Chains, fan-outs and nestable groups. Every canvas edit rewrites these same lines, so the text stays the source of truth.",
-    code: "title Checkout path\nUsers -> CDN (cloudfront)\nvpc prod {\n  subnet private {\n    ALB -> EC2 -> RDS\n  }\n}\nCDN -> ALB : https\nEC2 --> CloudWatch : logs [gray]",
+    note: "The default. Chains, fan-outs and deeply nestable groups. Every canvas edit rewrites these same lines, so the text stays the source of truth.",
+    code: "title Production checkout\nUsers -> CDN (cloudfront) : cache miss\ncloud aws {\n  vpc prod {\n    subnet public  { ALB (elb) }\n    subnet private {\n      ALB -> EC2 (ec2) -> RDS (rds) : sql\n      EC2 -> Redis (elasticache) : cache\n    }\n  }\n  EC2 --> CloudWatch (cloudwatch) : logs [gray]\n  RDS --> S3 (s3) : nightly backup [green]\n}\nCDN -> ALB : https",
     cheats: [
       {
         t: "A -> B : label",
         d: "Arrow with an optional label; steps number themselves in written order",
       },
-      { t: "A --> B", d: "Dashed" },
+      { t: "A -> B -> C", d: "Chain several hops on one line" },
+      { t: "A --> B", d: "Dashed — good for async / logging edges" },
       {
         t: "Name (service)",
-        d: "Icon by service nickname — fuzzy-resolved against 6,700 marks",
+        d: "Icon by service nickname — fuzzy-resolved against 7,800 marks",
       },
       {
-        t: "vpc Prod { … }",
-        d: "Nestable container: vpc, subnet, region, az, account, cloud, cluster, sg",
+        t: "cloud aws { vpc { … } }",
+        d: "Nest containers freely: cloud, account, region, az, vpc, subnet, cluster, sg",
       },
-      { t: "A -> B [red]", d: "Per-line arrow color, or any hex" },
+      { t: "A -> B [green]", d: "Per-line arrow color, or any hex" },
     ],
   },
   eraser: {
     name: "eraser.io dialect",
-    note: "Paste an Eraser diagram-as-code file unchanged. Bracket properties, fan-out commas and titles all parse.",
-    code: "title Checkout path\n\nUsers [icon: users]\nCDN [icon: aws-cloudfront, color: green]\nALB [icon: aws-elb]\nEC2 [icon: aws-ec2]\nRDS [icon: aws-rds]\n\nUsers > CDN: request\nCDN > ALB, EC2",
+    note: "Paste an Eraser diagram-as-code file unchanged. Bracket properties, fan-out commas, groups and titles all parse.",
+    code: "title Production checkout\n\nUsers [icon: users]\nCDN [icon: aws-cloudfront, color: green]\n\nprod [icon: aws-vpc] {\n  ALB [icon: aws-elb]\n  EC2 [icon: aws-ec2]\n  RDS [icon: aws-rds]\n  Redis [icon: aws-elasticache]\n}\n\nUsers > CDN: cache miss\nCDN > ALB\nALB > EC2, Redis\nEC2 > RDS: sql",
     cheats: [
       { t: "Node [icon: x]", d: "Explicit icon by id" },
-      { t: "[color: red]", d: "Tints the node box" },
+      { t: "[color: green]", d: "Tints the node box" },
+      { t: "group { … }", d: "Braced block becomes a Lumagram container" },
       { t: "A > B: label", d: "Eraser arrow form" },
       { t: "A > B, C, D", d: "Fan-out to several targets on one line" },
     ],
@@ -66,7 +68,7 @@ export const DIALECTS: Record<DialectKey, Dialect> = {
   mermaid: {
     name: "mermaid flowchart",
     note: "Flowcharts from your repo render as-is — node shapes, subgraphs and dotted links included. Useful when the diagram already lives in a README.",
-    code: "flowchart LR\n  U([Users]) --> CDN[CloudFront]\n  subgraph prod\n    ALB[ALB] --> EC2[EC2]\n    EC2 --> RDS[(RDS)]\n  end\n  CDN --> ALB\n  EC2 -.-> CW[CloudWatch]",
+    code: "flowchart LR\n  U([Users]) --> CDN[CloudFront]\n  subgraph prod\n    ALB[ALB] --> EC2[EC2]\n    EC2 --> RDS[(RDS)]\n    EC2 --> REDIS[(Redis)]\n  end\n  CDN --> ALB\n  EC2 -.-> CW[CloudWatch]",
     cheats: [
       { t: "flowchart LR", d: "Direction header — LR, RL, TB, BT" },
       { t: "A[Label]", d: "Box; ([ ]) stadium, [( )] database, { } diamond" },
@@ -75,26 +77,3 @@ export const DIALECTS: Record<DialectKey, Dialect> = {
     ],
   },
 };
-
-/** Variant A stats strip. */
-export const STATS = [
-  {
-    v: "6,741",
-    k: "official provider marks, dark variants generated for every one",
-  },
-  { v: "3", k: "input dialects, auto-detected and mixable in one file" },
-  { v: "0", k: "accounts, watermarks, or export limits" },
-  {
-    v: "ELK",
-    k: "layered layout with orthogonal edge routing and compound groups",
-  },
-] as const;
-
-/** Variant B spec table. */
-export const SPECS = [
-  { k: "input", v: "3 dialects" },
-  { k: "icons", v: "6,741" },
-  { k: "layout", v: "ELK layered" },
-  { k: "export", v: "PNG" },
-  { k: "price", v: "free / MIT" },
-] as const;

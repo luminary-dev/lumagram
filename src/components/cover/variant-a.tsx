@@ -3,9 +3,9 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Reveal } from "./reveal";
 import { StudioDemo } from "./typing-demo";
 import { SyntaxSectionA } from "./dialect-panel";
-import { STATS } from "./dialects";
+import { CoverThemeToggle } from "./theme-toggle";
 
-/** Slide-fill CTA pill (rounded flavor used across variant A). */
+/** Slide-fill CTA pill — the highlighted accent action used across the page. */
 function PillA({
   label,
   pad,
@@ -29,11 +29,12 @@ function PillA({
         gap: 10,
         overflow: "hidden",
         borderRadius: 999,
-        background: "var(--foreground)",
+        background: "var(--primary)",
+        boxShadow: "0 8px 24px color-mix(in oklab, var(--primary) 40%, transparent)",
         padding: pad,
         fontSize,
         fontWeight: 700,
-        color: "var(--background)",
+        color: "var(--primary-foreground)",
       }}
     >
       <span className="pill-fill" aria-hidden="true" />
@@ -50,7 +51,7 @@ function PillA({
 /** Variant A — "Live compiler": editorial hero over a live studio mockup. */
 export function VariantA() {
   return (
-    <div>
+    <div className="cv-root">
       {/* ------------------------------------------------------ header */}
       <header
         style={{
@@ -112,6 +113,7 @@ export function VariantA() {
               gap: 10,
             }}
           >
+            <CoverThemeToggle />
             <Link
               href="/app"
               style={{
@@ -234,16 +236,17 @@ export function VariantA() {
             <p
               style={{
                 margin: 0,
-                maxWidth: "52ch",
+                maxWidth: "54ch",
                 fontSize: 18,
                 lineHeight: 1.6,
                 color: "var(--muted-foreground)",
               }}
             >
-              Five lines of plain text compile to a laid-out, icon-accurate
-              cloud diagram. ELK layered routing, nested VPCs and subnets,
-              6,700+ official AWS / Azure / GCP marks, PNG out. Everything runs
-              in the tab you already have open.
+              A handful of plain-text lines become a laid-out, icon-accurate
+              cloud diagram — ELK orthogonal routing, nested clouds, VPCs and
+              subnets, and 7,800+ official AWS, Azure and GCP marks. It
+              auto-detects your syntax, exports crisp PNGs, and runs entirely in
+              the browser tab you already have open.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <PillA
@@ -252,62 +255,12 @@ export function VariantA() {
                 fontSize={17}
                 iconSize={19}
               />
-              <span
-                className="font-mono"
-                style={{
-                  fontSize: 11,
-                  color: "var(--muted-foreground)",
-                  textAlign: "center",
-                }}
-              >
-                free · no sign-up · MIT licensed
-              </span>
             </div>
           </Reveal>
 
           <Reveal delay={200} style={{ margin: "44px 0 0" }}>
             <StudioDemo />
           </Reveal>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------- stats strip */}
-      <section style={{ borderBottom: "1px solid var(--border)" }}>
-        <div
-          className="cv-stats-grid"
-          style={{ margin: "0 auto", maxWidth: 1200 }}
-        >
-          {STATS.map((s) => (
-            <Reveal
-              key={s.v}
-              style={{
-                padding: "26px 28px",
-                borderRight: "1px solid var(--border)",
-              }}
-            >
-              <div
-                className="font-mono"
-                style={{
-                  fontSize: 34,
-                  fontWeight: 700,
-                  letterSpacing: "-.03em",
-                  color: "var(--primary)",
-                }}
-              >
-                {s.v}
-              </div>
-              <div
-                style={{
-                  marginTop: 8,
-                  fontSize: 13,
-                  lineHeight: 1.5,
-                  color: "var(--muted-foreground)",
-                }}
-              >
-                {s.k}
-              </div>
-            </Reveal>
-          ))}
         </div>
       </section>
 

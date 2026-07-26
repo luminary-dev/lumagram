@@ -10,6 +10,7 @@ import {
   Panel,
   getViewportForBounds,
   useReactFlow,
+  useUpdateNodeInternals,
   type Node,
   type Edge,
   type NodeChange,
@@ -302,6 +303,7 @@ export function DiagramCanvas({
   onLockedChange,
 }: DiagramCanvasProps) {
   const { screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const updateNodeInternals = useUpdateNodeInternals();
   const { resolvedTheme } = useTheme();
 
   // right-click icon picker
@@ -414,9 +416,13 @@ export function DiagramCanvas({
               : e,
           ),
         );
+        // the handles physically move (icon edge <-> box edge) but React Flow
+        // caches their measured positions — without this the edge endpoints
+        // (and the arrowhead) stay at the old icon anchor, hidden under the box
+        setTimeout(() => updateNodeInternals(node.id), 60);
       }, 230);
     },
-    [onNodesChange, onEdgesChange, onSelectLine, cancelPendingClick],
+    [onNodesChange, onEdgesChange, onSelectLine, cancelPendingClick, updateNodeInternals],
   );
 
   // When a node is dropped, grow every ancestor group so its children stay

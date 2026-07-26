@@ -231,7 +231,7 @@ export default function DocsPage() {
               <h2 className="ld-h2">Naming a thing creates it.</h2>
               <p className="ld-p">
                 Any word that appears in an arrow becomes a node. To attach an icon, put a nickname
-                in parentheses — resolution is fuzzy across 6,700+ icons, so <code>rds</code>,{" "}
+                in parentheses — resolution is fuzzy across 7,800+ icons, so <code>rds</code>,{" "}
                 <code>database</code> and <code>db</code> land on the same official mark, while{" "}
                 <code>postgres</code> or <code>github</code> pick their own logos. Prefer an exact
                 pick? <code>Name [icon: x]</code> is explicit. Icons that would vanish on a dark
