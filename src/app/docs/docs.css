@@ -870,3 +870,259 @@
     background: var(--card);
   }
 }
+
+/* ---------- rendered example diagrams (components/docs/diagram.tsx) ---------- */
+/* Icon theming without JS: show the light mark normally, swap to the generated
+   dark variant under .dark — mirrors themedIcon() on the canvas. */
+.ldg-ico {
+  width: 30px;
+  height: 30px;
+}
+.ldg-ico-dark {
+  display: none;
+}
+.dark .ldg-ico-light:not(:only-of-type) {
+  display: none;
+}
+.dark .ldg-ico-dark {
+  display: block;
+}
+
+.ldg-node {
+  display: flex;
+  width: 88px;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(10px) saturate(180%);
+  box-shadow: var(--glass-shadow);
+  padding: 12px 8px;
+  text-align: center;
+}
+.ldg-node.is-muted {
+  opacity: 0.45;
+}
+.ldg-node-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.ldg-edge {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+}
+.ldg-edge-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.ldg-edge.is-down {
+  flex-direction: column;
+}
+.ldg-edge-label.is-down {
+  position: static;
+  transform: none;
+  margin: 2px 0 0;
+}
+
+.ldg-group {
+  position: relative;
+  border-radius: 18px;
+  padding: 18px 14px 14px;
+}
+.ldg-group.tone-primary {
+  border: 2px dashed color-mix(in oklab, var(--primary) 42%, transparent);
+  background: color-mix(in oklab, var(--primary) 4%, transparent);
+}
+.ldg-group.tone-muted {
+  border: 2px dashed var(--ld-hair);
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+}
+.ldg-group-tag {
+  position: absolute;
+  left: 12px;
+  top: -8px;
+  border-radius: 999px;
+  background: var(--background);
+  padding: 0 7px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+.ldg-group.tone-primary > .ldg-group-tag {
+  color: var(--primary);
+}
+.ldg-group.tone-muted > .ldg-group-tag {
+  color: var(--muted-foreground);
+}
+.ldg-group-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ldg-flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ldg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.ldg-stack.align-center {
+  align-items: center;
+}
+.ldg-stack.align-start {
+  align-items: flex-start;
+}
+.ldg-stack.has-gap {
+  gap: 18px;
+}
+.ldg-arrow-na {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+/* Wide diagrams scroll inside their own frame — the page never scrolls sideways. */
+.ldg-canvas {
+  border-radius: 14px;
+  border: 1px solid var(--ld-hair);
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 15%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+  padding: 22px 18px;
+  overflow-x: auto;
+}
+.ldg-canvas-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: max-content;
+  margin: 0 auto;
+}
+.ldg-caption {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.ldg-example-out {
+  border-top: 1px solid var(--glass-edge);
+}
+.ldg-out-head {
+  border-bottom: 0;
+}
+.ldg-example .ldg-canvas {
+  margin: 0 18px 18px;
+}
+
+/* Arrow gallery: syntax on the left, the drawn edge on the right. */
+.ldg-arrows {
+  margin: 0;
+  border-top: 1px solid var(--ld-hair);
+}
+.ldg-arrow-row {
+  display: grid;
+  grid-template-columns: minmax(0, 132px) minmax(0, 116px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--ld-hair);
+  padding: 12px 20px;
+  margin: 0;
+}
+.ldg-arrows > .ldg-arrow-row:last-child {
+  border-bottom: 0;
+}
+.ldg-arrow-row dt {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.ldg-arrow-row dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.ldg-arrow-demo {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 767px) {
+  .ldg-arrow-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 96px);
+    gap: 8px 12px;
+  }
+  .ldg-arrow-row dd {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- walkthrough step list ---------- */
+.ldg-steps-list {
+  margin: 0;
+  border-top: 1px solid var(--ld-hair);
+}
+.ldg-step-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  border-bottom: 1px solid var(--ld-hair);
+  padding: 14px 20px;
+  margin: 0;
+}
+.ldg-steps-list > .ldg-step-row:last-child {
+  border-bottom: 0;
+}
+.ldg-step-n {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  padding-top: 2px;
+}
+.ldg-step-line {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--foreground);
+  word-break: break-word;
+}
+.ldg-step-body {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}

@@ -5,6 +5,16 @@ import { DocsThemeToggle } from "@/components/docs/theme-toggle";
 import { DialectTabs } from "@/components/docs/dialect-tabs";
 import { DocsToc } from "@/components/docs/toc";
 import { ScrollBlur } from "@/components/scroll-blur";
+import {
+  DNode,
+  DEdge,
+  DEdgeDown,
+  DGroup,
+  DFlow,
+  DStack,
+  DCanvas,
+  DExample,
+} from "@/components/docs/diagram";
 import "./docs.css";
 
 /**
@@ -22,8 +32,44 @@ const SECTIONS = [
   { href: "#groups", label: "Groups", n: "04" },
   { href: "#style", label: "Styling & focus", n: "05" },
   { href: "#dialects", label: "Dialects", n: "06" },
-  { href: "#canvas", label: "Canvas & export", n: "07" },
-  { href: "#gotchas", label: "Gotchas", n: "08" },
+  { href: "#walkthrough", label: "Full walkthrough", n: "07" },
+  { href: "#canvas", label: "Canvas & export", n: "08" },
+  { href: "#gotchas", label: "Gotchas", n: "09" },
+];
+
+/* Built up one line at a time in the walkthrough section. Each step shows the
+   line added and what it changes about the picture. */
+const WALKTHROUGH = [
+  {
+    n: "01",
+    line: "title Checkout path",
+    body: "A title is optional and never becomes a node — it just labels the frame on export.",
+  },
+  {
+    n: "02",
+    line: "Users -> CDN (cloudfront)",
+    body: "Two nodes and the first edge. Users resolves on its own; CDN takes an explicit nickname so it gets the CloudFront mark rather than a guess.",
+  },
+  {
+    n: "03",
+    line: "cloud aws { region us-east-1 { … } }",
+    body: "Containers open before anything needs to live in them. Nesting is by brace, not indentation — the indentation here is purely for humans.",
+  },
+  {
+    n: "04",
+    line: "subnet public { ALB (alb) }",
+    body: "A public subnet holding just the load balancer. One node in a container is a perfectly normal thing to write.",
+  },
+  {
+    n: "05",
+    line: "ALB -> EC2 (ec2) -> RDS (rds) : sql",
+    body: "A chain inside the private subnet. The label attaches to the last hop only — EC2 → RDS — because a colon binds to the edge it follows.",
+  },
+  {
+    n: "06",
+    line: "EC2 ..> CloudWatch (cloudwatch) : metrics [gray]",
+    body: "A dotted, greyed side channel. It crosses out of the subnet to a node declared at cloud level, which is legal — names are global.",
+  },
 ];
 
 const STEPS = [
@@ -51,13 +97,34 @@ const NODE_PREVIEW = [
   { src: "/graphics/aws/Database/RDS.svg", label: "Store", nick: "rds" },
 ];
 
-const ARROWS = [
-  { t: "A -> B", d: "Solid directed edge. Chain freely: A -> B -> C -> D." },
-  { t: "A -> B : label", d: "Labels the edge — everything after the first colon outside brackets." },
-  { t: "A --> B", d: "Dashed — conventionally async, queued, or best-effort." },
-  { t: "A ..> B", d: "Dotted — telemetry, logs, side channels." },
-  { t: "A <-> B", d: "Bidirectional, arrowheads both ends. <> works too; <--> is the dashed form." },
-  { t: "A <- B", d: "Reversed — the arrowhead points back at A. <-- is the dashed form." },
+/* `kind`/`label` drive the drawn sample in the third column — the forms that
+   can't be shown as a single edge (fan-out, cycles) get their own example
+   below the table instead. */
+const ARROWS: {
+  t: string;
+  d: string;
+  kind?: "solid" | "dashed" | "dotted" | "bi" | "reverse";
+  label?: string;
+}[] = [
+  { t: "A -> B", d: "Solid directed edge. Chain freely: A -> B -> C -> D.", kind: "solid" },
+  {
+    t: "A -> B : label",
+    d: "Labels the edge — everything after the first colon outside brackets.",
+    kind: "solid",
+    label: "https",
+  },
+  { t: "A --> B", d: "Dashed — conventionally async, queued, or best-effort.", kind: "dashed" },
+  { t: "A ..> B", d: "Dotted — telemetry, logs, side channels.", kind: "dotted" },
+  {
+    t: "A <-> B",
+    d: "Bidirectional, arrowheads both ends. <> works too; <--> is the dashed form.",
+    kind: "bi",
+  },
+  {
+    t: "A <- B",
+    d: "Reversed — the arrowhead points back at A. <-- is the dashed form.",
+    kind: "reverse",
+  },
   { t: "A -> B, C, D", d: "Fan-out: one source, several targets. Comma lists work on the source side too." },
   { t: "A -> B -> A", d: "Cycles are legal; ELK routes around the loop." },
 ];
@@ -208,15 +275,26 @@ export default function DocsPage() {
               </p>
             </Reveal>
             <Reveal>
-              <div className="ld-card">
-                <div className="ld-card-head">the shortest useful file</div>
-                <pre className="ld-pre">
-                  <code>
-                    Users <span className="ld-k">-&gt;</span> API{" "}
-                    <span className="ld-k">-&gt;</span> Postgres
-                  </code>
-                </pre>
-              </div>
+              <DExample
+                head="the shortest useful file"
+                code={"Users -> API -> Postgres"}
+                caption="Three names and two arrows. No icons were requested, so the compiler fuzzy-matched each name against the catalog and found marks for all three."
+              >
+                <DNode service="users" label="Users" />
+                <DEdge />
+                <DNode service="api-gateway" label="API" />
+                <DEdge />
+                <DNode service="postgres" label="Postgres" />
+              </DExample>
+            </Reveal>
+            <Reveal>
+              <p className="ld-p">
+                Note what you did <em>not</em> have to write: no node
+                declarations, no icon ids, no positions, no layout hints. A name
+                that appears in an arrow becomes a node, and the layout engine
+                decides where it goes. Everything in the rest of this page is
+                optional detail layered on top of that one line.
+              </p>
             </Reveal>
             <Reveal>
               <div className="ld-steps">
@@ -285,15 +363,51 @@ export default function DocsPage() {
             </Reveal>
             <Reveal>
               <div className="ld-card">
-                <dl className="ld-rows">
+                <div className="ld-card-head">every edge form, drawn</div>
+                <dl className="ldg-arrows">
                   {ARROWS.map((a) => (
-                    <div key={a.t} className="ld-row ld-rowhi">
+                    <div key={a.t} className="ldg-arrow-row ld-rowhi">
                       <dt>{a.t}</dt>
+                      <div className="ldg-arrow-demo">
+                        {a.kind ? (
+                          <DEdge kind={a.kind} label={a.label} width={72} />
+                        ) : (
+                          <span className="ldg-arrow-na">see below</span>
+                        )}
+                      </div>
                       <dd>{a.d}</dd>
                     </div>
                   ))}
                 </dl>
               </div>
+            </Reveal>
+            <Reveal>
+              <p className="ld-p">
+                The two forms that need more than one edge to show — fan-out and
+                a labelled chain — look like this once compiled:
+              </p>
+            </Reveal>
+            <Reveal>
+              <DExample
+                head="fan-out plus a labelled edge"
+                code={
+                  "Route53 (route53) -> ALB (alb)\nALB -> EC2 (ec2), Lambda (lambda)\nEC2 -> RDS (rds) : write"
+                }
+                caption="Line 2 fans one source out to two targets with a comma list — ALB reaches both branches, and only the EC2 branch continues to the database."
+              >
+                <DNode service="route53" label="Route53" />
+                <DEdge />
+                <DNode service="alb" label="ALB" />
+                <DEdge />
+                <DStack gap="lg" align="start">
+                  <DFlow>
+                    <DNode service="ec2" label="EC2" />
+                    <DEdge label="write" />
+                    <DNode service="rds" label="RDS" />
+                  </DFlow>
+                  <DNode service="lambda" label="Lambda" />
+                </DStack>
+              </DExample>
             </Reveal>
           </section>
 
@@ -359,6 +473,32 @@ export default function DocsPage() {
                 </div>
               </div>
             </Reveal>
+            <Reveal>
+              <p className="ld-p">
+                That file compiles to genuinely nested boxes — a subnet inside a
+                VPC inside a region — and the arrow from the public subnet to the
+                private one crosses a container wall without any extra syntax:
+              </p>
+            </Reveal>
+            <Reveal>
+              <DCanvas caption="Containers are sized by their contents, so adding a node grows the box around it. The ALB → EC2 edge crosses two subnet boundaries and ELK routes around them.">
+                <DGroup kind="region" name="us-east-1" tone="muted">
+                  <DGroup kind="vpc" name="prod">
+                    <DGroup kind="subnet" name="public" tone="muted">
+                      <DNode service="alb" label="ALB" />
+                    </DGroup>
+                    <DEdge width={48} />
+                    <DGroup kind="subnet" name="private" tone="muted">
+                      <DFlow>
+                        <DNode service="ec2" label="EC2" />
+                        <DEdge width={48} />
+                        <DNode service="rds" label="RDS" />
+                      </DFlow>
+                    </DGroup>
+                  </DGroup>
+                </DGroup>
+              </DCanvas>
+            </Reveal>
           </section>
 
           {/* 05 · styling & focus */}
@@ -385,6 +525,39 @@ export default function DocsPage() {
                 that view.
               </p>
             </Reveal>
+            <Reveal>
+              <p className="ld-p">
+                Colour is how you separate two paths through the same boxes. Here
+                the read path and the write path share a load balancer, and the
+                backup edge is deliberately pushed into the background:
+              </p>
+            </Reveal>
+            <Reveal>
+              <DExample
+                head="two flows through one topology"
+                code={
+                  "ALB (alb) -> EC2 (ec2) : read [blue]\nEC2 -> Redis (redis) : hit [blue]\nEC2 -> RDS (rds) : write [green]\nRDS --> S3 (s3) : nightly backup [gray]"
+                }
+                caption="Same nodes, three colour-coded stories. Because the colours are per-line, the diagram stays readable even when one topology serves several flows."
+              >
+                <DNode service="alb" label="ALB" />
+                <DEdge label="read" color="#3b82f6" />
+                <DNode service="ec2" label="EC2" />
+                {/* Both edges leave EC2, matching lines 2 and 3 of the source. */}
+                <DStack gap="lg" align="start">
+                  <DFlow>
+                    <DEdge label="hit" color="#3b82f6" />
+                    <DNode service="redis" label="Redis" />
+                  </DFlow>
+                  <DFlow>
+                    <DEdge label="write" color="#22c55e" />
+                    <DNode service="rds" label="RDS" />
+                    <DEdge kind="dashed" label="backup" color="#9ca3af" />
+                    <DNode service="s3" label="S3" />
+                  </DFlow>
+                </DStack>
+              </DExample>
+            </Reveal>
           </section>
 
           {/* 06 · imported dialects */}
@@ -403,10 +576,97 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 07 · canvas & export */}
+          {/* 07 · full walkthrough */}
+          <section id="walkthrough" className="ld-section">
+            <Reveal>
+              <Eyebrow>07 · full walkthrough</Eyebrow>
+              <h2 className="ld-h2">One real diagram, built line by line.</h2>
+              <p className="ld-p">
+                Everything above in one go. This is a three-tier checkout path
+                inside a real account layout — a cloud, a region, a VPC, two
+                subnets — written in the order you would actually type it. Each
+                step below is the line added and what it does to the picture.
+              </p>
+            </Reveal>
+
+            <Reveal>
+              <div className="ld-card">
+                <div className="ld-card-head">step by step</div>
+                <dl className="ldg-steps-list">
+                  {WALKTHROUGH.map((s) => (
+                    <div key={s.n} className="ldg-step-row ld-rowhi">
+                      <span className="ldg-step-n">{s.n}</span>
+                      <div>
+                        <code className="ldg-step-line">{s.line}</code>
+                        <p className="ldg-step-body">{s.body}</p>
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </Reveal>
+
+            <Reveal>
+              <p className="ld-p">
+                Put together, the whole file is nine lines — and this is the
+                complete source, not an excerpt:
+              </p>
+            </Reveal>
+
+            <Reveal>
+              <DExample
+                head="checkout-path.lg — the complete file"
+                code={
+                  "title Checkout path\n\nUsers -> CDN (cloudfront)\n\ncloud aws {\n  region us-east-1 {\n    vpc prod {\n      subnet public  { ALB (alb) }\n      subnet private {\n        ALB -> EC2 (ec2) -> RDS (rds) : sql\n      }\n    }\n  }\n  EC2 ..> CloudWatch (cloudwatch) : metrics [gray]\n}\n\nCDN -> ALB : https"
+                }
+                caption="Four levels of nesting, five services, and two edges that cross container walls — from nine lines of text and no coordinates anywhere."
+              >
+                <DNode service="users" label="Users" />
+                <DEdge />
+                <DNode service="cloudfront" label="CDN" />
+                <DEdge label="https" />
+                <DGroup kind="cloud" name="aws" tone="muted">
+                  {/* CloudWatch sits outside the region, reached by an edge that
+                      starts on EC2 two containers deeper. */}
+                  <DStack align="center">
+                    <DGroup kind="region" name="us-east-1" tone="muted">
+                      <DGroup kind="vpc" name="prod">
+                        <DGroup kind="subnet" name="public" tone="muted">
+                          <DNode service="alb" label="ALB" />
+                        </DGroup>
+                        <DEdge width={48} />
+                        <DGroup kind="subnet" name="private" tone="muted">
+                          <DFlow>
+                            <DNode service="ec2" label="EC2" />
+                            <DEdge width={48} label="sql" />
+                            <DNode service="rds" label="RDS" />
+                          </DFlow>
+                        </DGroup>
+                      </DGroup>
+                    </DGroup>
+                    <DEdgeDown label="metrics" color="#9ca3af" />
+                    <DNode service="cloudwatch" label="CloudWatch" />
+                  </DStack>
+                </DGroup>
+              </DExample>
+            </Reveal>
+
+            <Reveal>
+              <p className="ld-p">
+                Two things worth noticing. The <code>metrics</code> edge is
+                declared at cloud level but starts at a node buried two
+                containers deep — names are global, so you never have to
+                restructure the file to draw an edge. And nothing in the source
+                says where anything goes; move a service between subnets by
+                cutting one line, and the layout re-solves itself.
+              </p>
+            </Reveal>
+          </section>
+
+          {/* 08 · canvas & export */}
           <section id="canvas" className="ld-section">
             <Reveal>
-              <Eyebrow>07 · canvas &amp; export</Eyebrow>
+              <Eyebrow>08 · canvas &amp; export</Eyebrow>
               <h2 className="ld-h2">Edit either side. The text stays the source of truth.</h2>
               <p className="ld-p">
                 Drag a node, draw an edge, double-click to rename — with{" "}
@@ -430,10 +690,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 08 · gotchas */}
+          {/* 09 · gotchas */}
           <section id="gotchas" className="ld-section">
             <Reveal>
-              <Eyebrow>08 · gotchas</Eyebrow>
+              <Eyebrow>09 · gotchas</Eyebrow>
               <h2 className="ld-h2">Four things that catch people out.</h2>
             </Reveal>
             <Reveal>

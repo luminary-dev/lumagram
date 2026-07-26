@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlowProvider, MarkerType, type Node, type Edge } from "@xyflow/react";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
-import { ClipboardCopy, Moon, Search, Sparkles, Sun } from "lucide-react";
+import { BookOpen, ClipboardCopy, Moon, Search, Sparkles, Sun } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -686,10 +686,25 @@ export default function EditorPage() {
         </Link>
         <span className="h-4 w-px bg-border" />
         <h1 className="text-sm font-semibold">Lumagram</h1>
+        {/* The in-app Guide tab was removed in favour of the full /docs page —
+            surfaced here in the top bar so it's visible from every tab. This
+            Button has no `asChild`, so the link takes the variant classes. */}
+        <Link
+          href="/docs"
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({
+            variant: "outline",
+            size: "sm",
+            className: "ml-auto gap-1.5",
+          })}
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          Docs
+        </Link>
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto"
           aria-label="Toggle dark mode"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
         >
@@ -708,7 +723,6 @@ export default function EditorPage() {
               <TabsList className="w-full">
                 <TabsTrigger value="builder" className="flex-1">Builder</TabsTrigger>
                 <TabsTrigger value="services" className="flex-1">Icons</TabsTrigger>
-                <TabsTrigger value="guide" className="flex-1">Guide</TabsTrigger>
               </TabsList>
             </div>
 
@@ -1073,212 +1087,6 @@ export default function EditorPage() {
                       Show more ({(searchTotal - searchResults.length).toLocaleString()} remaining)
                     </Button>
                   )}
-                </div>
-              </ScrollArea>
-            </TabsContent>
-
-            <TabsContent value="guide" className="min-h-0 flex-1">
-              <ScrollArea className="h-full">
-                <div className="space-y-5 p-4 text-xs leading-relaxed text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px] [&_code]:text-foreground [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-foreground [&_h4]:font-medium [&_h4]:text-foreground [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2.5 [&_pre]:font-mono [&_pre]:text-[11px] [&_pre]:leading-relaxed [&_pre]:text-foreground">
-                  <div className="space-y-1.5">
-                    <h3>How to use this tool</h3>
-                    <p>
-                      This app turns a description of a system into an architecture diagram you
-                      can download as a PNG. There are <strong>three ways to build</strong>: type
-                      simple text, draw visually with your mouse, or let an AI write the text for
-                      you. Mix them freely — they all stay in sync.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>Cheat sheet</h4>
-                    <pre>{`A -> B : label        connect (--> dashed · ..> dotted · <-> both ways)
-Name (service)        pick an icon by type · Name [icon: x] explicit
-A -> B [red]          color one line's arrows
-vpc Prod { ... }      nested groups
-title My Diagram      heading · #, //, %% comments`}</pre>
-                    <p>
-                      On the canvas: click = spotlight + jump to code · double-click or
-                      right-click a label = rename (<code>F2</code>), an icon = change icon
-                      (<code>i</code>) · drag from a node dot = draw arrow · Backspace = delete ·
-                      Shift-select = align tools · <code>⌘/Ctrl + Z</code> = undo ·{" "}
-                      <code>L</code> (or the Lock button / right-click the canvas) = lock the
-                      layout so panning can&apos;t move anything. Your draft autosaves in this
-                      browser.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>1 · Quick start (30 seconds)</h4>
-                    <p>
-                      In the Builder tab, type one connection per line and press{" "}
-                      <strong>Generate diagram</strong> (or <code>⌘/Ctrl + Enter</code>):
-                    </p>
-                    <pre>{`Users -> Website (nextjs) -> API (lambda) -> Database (rds)`}</pre>
-                    <p>
-                      That&apos;s a complete diagram — names like <code>lambda</code>,{" "}
-                      <code>rds</code>, <code>postgres</code>, <code>github</code> pick the right
-                      icons automatically. Hit <strong>Download PNG</strong> when it looks good.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>2 · Build or edit visually — no code needed</h4>
-                    <p>
-                      Everything can also be done with the mouse, on an empty canvas or on a
-                      generated diagram:
-                    </p>
-                    <p>· <strong>Add a service:</strong> drag any icon from the Icons tab onto the canvas.</p>
-                    <p>· <strong>Connect:</strong> hover a node, then drag from its little dot to another node.</p>
-                    <p>· <strong>Rename:</strong> double-click (or right-click) a node&apos;s label — or an arrow to edit its label.</p>
-                    <p>· <strong>Change an icon:</strong> double-click (or right-click) the icon itself and pick a new one.</p>
-                    <p>· <strong>Delete:</strong> select and press <code>Backspace</code>.</p>
-                    <p>· <strong>Insert something between two services</strong> (e.g. a load balancer): drop it in, delete the old arrow, draw two new ones.</p>
-                    <p>
-                      With <strong>Sync edits to text</strong> on (the default), every one of
-                      these edits rewrites the Builder text automatically, so the code always
-                      matches the picture. Turn it off to protect hand-written text, and use{" "}
-                      <strong>Capture canvas as text</strong> to sync manually.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>3 · Let AI write the diagram for you</h4>
-                    <p>
-                      Paste this prompt into ChatGPT, Claude, Gemini or any assistant, replace the
-                      last line with your system, then paste the answer into the Builder and hit
-                      Generate:
-                    </p>
-                    <pre className="whitespace-pre-wrap">{AI_PROMPT}</pre>
-                    <Button variant="outline" size="sm" className="w-full" onClick={copyAiPrompt}>
-                      <ClipboardCopy className="h-3.5 w-3.5" />
-                      Copy AI prompt
-                    </Button>
-                    <p>
-                      Two more AI routes that work out of the box: ask for a{" "}
-                      <strong>Mermaid flowchart</strong> (most AIs know Mermaid well) and paste it
-                      straight in, or paste an <strong>eraser.io</strong> diagram export — both
-                      dialects are understood automatically.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>4 · Connections</h4>
-                    <pre>{`Users -> CloudFront -> ALB -> EC2   chain (one arrow per hop)
-API > Database                      Eraser style works too
-A --> B                             dashed
-A ..> B                             dotted
-A <-> B                             both directions (<--> dashed)
-A <- B                              reversed
-A -> B, C, D                        one-to-many`}</pre>
-                    <p>
-                      Add a label with <code>A -&gt; B : label</code>. Toggle{" "}
-                      <strong>Step numbers</strong> to number every arrow in written order. On the
-                      canvas you can drag a label to reroute its arrow (double-click it to reset).
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>5 · Names &amp; icons</h4>
-                    <pre>{`EC2                          plain name → auto icon
-Checkout API (lambda)        your name + a service type
-Runner [icon: python]        explicit icon
-Risky DB [icon: rds, color: red]   tinted label/box`}</pre>
-                    <p>
-                      7,800+ icons: every AWS, Azure and Google Cloud service, databases, dev
-                      tools, git/CI, auth providers, socials and SaaS brands, protocol servers
-                      (<code>sftp</code>, <code>smtp</code>, <code>vpn</code>, <code>ssh</code>…)
-                      and generic shapes. Search them in the <strong>Icons</strong> tab — click to
-                      insert the name, or drag onto the canvas.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>6 · Groups &amp; nesting</h4>
-                    <pre>{`title My Platform
-region us-east-1 {
-  vpc Production {
-    subnet Private {
-      Web (ec2)
-    }
-  }
-}
-GitHub Actions [icon: github-actions] {
-  Runner [icon: python]
-}`}</pre>
-                    <p>
-                      Kinds: <code>vpc</code> · <code>subnet</code> · <code>region</code> ·{" "}
-                      <code>az</code> · <code>account</code> · <code>cloud</code> ·{" "}
-                      <code>cluster</code> · <code>sg</code> · <code>group</code> — any other name
-                      makes a generic container. Nest as deep as you like; arrows can cross
-                      boundaries or point at a group itself. <code>title …</code> puts a heading
-                      on the diagram (and in the PNG).
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>7 · Mermaid flowcharts</h4>
-                    <pre>{`flowchart LR
-  U[Users] --> CF[CloudFront]
-  CF -->|forwards| WEB[Web Tier]
-  WEB -.-> CW[CloudWatch]
-  subgraph VPC
-    WEB
-  end`}</pre>
-                    <p>
-                      Auto-detected from the <code>flowchart</code>/<code>graph</code> header
-                      (which also sets the direction). Node shapes, edge labels,{" "}
-                      <code>&amp;</code> fan-outs and <code>subgraph … end</code> are supported.
-                      Note: in Mermaid <code>--&gt;</code> means a <em>solid</em> arrow.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>8 · Colors &amp; styles</h4>
-                    <pre>{`A -> B [red]                 one line's arrows
-A -> B : label [color: blue] Eraser-style
-A -> B [#ff8800]             any hex`}</pre>
-                    <p>
-                      Named colors: red, orange, amber, yellow, green, teal, cyan, blue, indigo,
-                      violet, purple, pink, gray, black. Global controls above the Generate
-                      button: <strong>Arrows</strong> (default color), <strong>Style</strong>{" "}
-                      (smooth / straight / curved / step), <strong>Line</strong> (solid / dashed /
-                      dotted), <strong>Boxes</strong> (border color of boxed nodes). Click any
-                      icon once to put a box around it — arrows anchor to the icon normally, or to
-                      the box when boxed.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>9 · Untangling big diagrams</h4>
-                    <p>
-                      Layout is automatic (ELK — the engine class used by professional tools):
-                      nested containers, arrows routed around nodes, labels placed on their own
-                      lanes. For diagrams with many arrows: select a node to{" "}
-                      <strong>spotlight only its connections</strong>, click an arrow to isolate
-                      it, or use the <strong>Flows</strong> legend (top-left, appears when arrows
-                      have multiple colors) to show one colored flow at a time. Exporting while
-                      focused captures exactly that view — handy for per-flow documentation.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>10 · Canvas &amp; export</h4>
-                    <p>
-                      Clicking any node or arrow highlights its line in the Builder text. Drag
-                      nodes to fine-tune (snap-to-grid); Shift-click or Shift-drag selects several
-                      for the align/distribute toolbar. Connection dots appear only on hover and
-                      never in exports. Toggle dark mode in the header — icons and arrows adapt
-                      automatically. <strong>Download PNG</strong> exports exactly what you see.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h4>11 · Comments</h4>
-                    <pre>{`# native comment
-// Eraser-style comment
-%% Mermaid comment`}</pre>
-                  </div>
                 </div>
               </ScrollArea>
             </TabsContent>
