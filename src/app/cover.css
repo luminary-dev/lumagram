@@ -346,9 +346,9 @@
   transition: opacity 0.45s ease;
   background: radial-gradient(
     circle var(--hero-r) at var(--hero-mx) var(--hero-my),
-    color-mix(in oklab, var(--primary) 55%, transparent) 0%,
-    color-mix(in oklab, var(--primary) 26%, transparent) 40%,
-    color-mix(in oklab, var(--primary) 8%, transparent) 68%,
+    color-mix(in oklab, var(--primary) 24%, transparent) 0%,
+    color-mix(in oklab, var(--primary) 11%, transparent) 42%,
+    color-mix(in oklab, var(--primary) 3%, transparent) 70%,
     transparent 100%
   );
 }
@@ -406,7 +406,7 @@
     --hero-r 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hero-bg.is-live {
-  --hero-r: 420px;
+  --hero-r: 340px;
 }
 
 .hero-theme-dark {
@@ -474,7 +474,7 @@
   );
 }
 .hero-bg.is-live .hero-plate-lit {
-  opacity: 1;
+  opacity: 0.88;
 }
 
 /* One-shot surge: a bright diagonal band of the lit plate sweeps the hero on
