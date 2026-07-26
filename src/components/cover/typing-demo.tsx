@@ -11,6 +11,7 @@ const TOKENS = [
   "vpc prod {",
   "ALB -> EC2",
   "-> RDS",
+  "Redis (elasticache)",
 ] as const;
 
 function useTyping() {
@@ -50,8 +51,11 @@ function NodeA({ on, src, label }: { on: boolean; src: string; label: string }) 
         alignItems: "center",
         gap: 7,
         borderRadius: 14,
-        border: "1px solid var(--border)",
-        background: "var(--card)",
+        border: "1px solid var(--glass-border)",
+        background: "var(--glass-bg-strong)",
+        backdropFilter: "blur(10px) saturate(180%)",
+        WebkitBackdropFilter: "blur(10px) saturate(180%)",
+        boxShadow: "var(--glass-shadow)",
         padding: "13px 8px",
       }}
     >
@@ -84,6 +88,27 @@ function EdgeA({ on }: { on: boolean }) {
   );
 }
 
+/** Vertical variant of EdgeA — used for the EC2 → Redis branch. */
+function EdgeDownA({ on }: { on: boolean }) {
+  return (
+    <svg
+      className={`demo-edge${on ? " on" : ""}`}
+      viewBox="0 0 12 34"
+      aria-hidden="true"
+      style={{ width: 12, height: 28, flexShrink: 0, color: "var(--primary)" }}
+    >
+      <path
+        className="draw"
+        d="M6 1v24"
+        stroke="currentColor"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <path d="M1.6 25 6 33l4.4-8z" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** Variant A hero mockup: browser chrome, typing source pane, live canvas. */
 export function StudioDemo() {
   const { typed, on } = useTyping();
@@ -91,12 +116,17 @@ export function StudioDemo() {
   return (
     <div
       style={{
-        border: "1px solid var(--border)",
+        /* Longhand only — mixing `border` with `borderBottom` trips React's
+           shorthand/non-shorthand style warning on re-render. */
+        borderTop: "1px solid var(--glass-border)",
+        borderLeft: "1px solid var(--glass-border)",
+        borderRight: "1px solid var(--glass-border)",
         borderBottom: 0,
-        borderRadius: "18px 18px 0 0",
-        background: "var(--card)",
-        boxShadow:
-          "0 -1px 60px color-mix(in oklab, var(--primary) 9%, transparent)",
+        borderRadius: "22px 22px 0 0",
+        background: "var(--glass-bg)",
+        backdropFilter: "blur(var(--glass-blur)) saturate(180%)",
+        WebkitBackdropFilter: "blur(var(--glass-blur)) saturate(180%)",
+        boxShadow: "var(--glass-shadow-lg)",
       }}
     >
       <div
@@ -151,7 +181,7 @@ export function StudioDemo() {
       <div className="cv-studio-grid">
         <div
           className="cv-studio-src"
-          style={{ padding: "18px 20px", background: "var(--muted)" }}
+          style={{ padding: "18px 20px", background: "var(--glass-bg-soft)" }}
         >
           <div
             className="font-mono"
@@ -211,14 +241,18 @@ export function StudioDemo() {
             <EdgeA on={on[1]} />
             <NodeA on={on[1]} src={DEMO_ICONS.cdn} label="CDN" />
             <EdgeA on={on[2]} />
+            {/* vpc prod container — a real nested group, with the EC2 → Redis
+                branch dropping below the main ALB → EC2 → RDS row. */}
             <div
               className={`demo-node${on[2] ? " on" : ""}`}
               style={{
                 position: "relative",
-                borderRadius: 18,
+                borderRadius: 20,
                 border:
                   "2px dashed color-mix(in oklab, var(--primary) 42%, transparent)",
-                padding: "14px 12px 12px",
+                background:
+                  "color-mix(in oklab, var(--primary) 4%, transparent)",
+                padding: "16px 14px 14px",
               }}
             >
               <span
@@ -227,7 +261,8 @@ export function StudioDemo() {
                   position: "absolute",
                   left: 12,
                   top: -8,
-                  background: "var(--card)",
+                  background: "var(--background)",
+                  borderRadius: 999,
                   padding: "0 6px",
                   fontSize: 10,
                   fontWeight: 700,
@@ -238,12 +273,31 @@ export function StudioDemo() {
               >
                 vpc prod
               </span>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <NodeA on={on[2]} src={DEMO_ICONS.alb} label="ALB" />
-                <EdgeA on={on[3]} />
-                <NodeA on={on[3]} src={DEMO_ICONS.ec2} label="EC2" />
-                <EdgeA on={on[4]} />
-                <NodeA on={on[4]} src={DEMO_ICONS.rds} label="RDS" />
+              {/* Main row stays perfectly aligned; the Redis branch is a second
+                  row offset to sit directly beneath EC2 (92px node + 10px gap
+                  + 34px edge + 10px gap = 146px). */}
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 0 }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <NodeA on={on[2]} src={DEMO_ICONS.alb} label="ALB" />
+                  <EdgeA on={on[3]} />
+                  <NodeA on={on[3]} src={DEMO_ICONS.ec2} label="EC2" />
+                  <EdgeA on={on[4]} />
+                  <NodeA on={on[4]} src={DEMO_ICONS.rds} label="RDS" />
+                </div>
+                <div
+                  style={{
+                    marginLeft: 146,
+                    width: 92,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                  }}
+                >
+                  <EdgeDownA on={on[5]} />
+                  <NodeA on={on[5]} src={DEMO_ICONS.redis} label="Redis" />
+                </div>
               </div>
             </div>
           </div>
@@ -257,29 +311,12 @@ export function StudioDemo() {
               display: "flex",
               gap: 6,
               fontSize: 10,
-              color: "var(--muted-foreground)",
+              fontWeight: 600,
+              color: "var(--foreground)",
             }}
           >
-            <span
-              style={{
-                border: "1px solid var(--border)",
-                borderRadius: 6,
-                padding: "3px 7px",
-                background: "var(--card)",
-              }}
-            >
-              fit
-            </span>
-            <span
-              style={{
-                border: "1px solid var(--border)",
-                borderRadius: 6,
-                padding: "3px 7px",
-                background: "var(--card)",
-              }}
-            >
-              export png
-            </span>
+            <span className="cv-demo-chip">fit</span>
+            <span className="cv-demo-chip">export png</span>
           </div>
         </div>
       </div>

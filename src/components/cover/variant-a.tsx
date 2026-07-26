@@ -52,17 +52,16 @@ function PillA({
 export function VariantA() {
   return (
     <div className="cv-root">
+      {/* Ambient frosted-glass backdrop: heavily blurred brand-tinted blobs. */}
+      <div className="aurora" aria-hidden="true">
+        <span className="aurora-blob aurora-1" />
+        <span className="aurora-blob aurora-2" />
+        <span className="aurora-blob aurora-3" />
+        <span className="aurora-blob aurora-4" />
+      </div>
+
       {/* ------------------------------------------------------ header */}
-      <header
-        style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 60,
-          borderBottom: "1px solid var(--border)",
-          background: "color-mix(in oklab, var(--background) 82%, transparent)",
-          backdropFilter: "blur(12px)",
-        }}
-      >
+      <header className="cv-header">
         <div
           style={{
             margin: "0 auto",
@@ -92,19 +91,6 @@ export function VariantA() {
           >
             lumagram
           </span>
-          <nav
-            style={{
-              marginLeft: 32,
-              display: "flex",
-              gap: 24,
-              fontSize: 13,
-              color: "var(--muted-foreground)",
-            }}
-          >
-            <Link className="ul" href="/docs">
-              Docs
-            </Link>
-          </nav>
           <div
             style={{
               marginLeft: "auto",
@@ -248,13 +234,30 @@ export function VariantA() {
               auto-detects your syntax, exports crisp PNGs, and runs entirely in
               the browser tab you already have open.
             </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {/* Docs used to live in the header nav; it reads better here as the
+                secondary action next to the primary CTA. */}
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
               <PillA
                 label="Open the studio"
                 pad="19px 36px"
                 fontSize={17}
                 iconSize={19}
               />
+              <Link
+                className="pill-ghost"
+                href="/docs"
+                style={{ padding: "19px 30px", fontSize: 16, fontWeight: 600 }}
+              >
+                Read the docs
+                <ArrowUpRight aria-hidden="true" style={{ width: 17, height: 17 }} />
+              </Link>
             </div>
           </Reveal>
 
@@ -348,18 +351,9 @@ export function VariantA() {
               iconSize={20}
             />
             <Link
+              className="pill-ghost"
               href="/docs"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                borderRadius: 999,
-                border: "1px solid var(--border)",
-                padding: "20px 32px",
-                fontSize: 16,
-                fontWeight: 600,
-                color: "var(--foreground)",
-              }}
+              style={{ padding: "20px 32px", fontSize: 16, fontWeight: 600 }}
             >
               Read the docs
               <ArrowUpRight aria-hidden="true" style={{ width: 16, height: 16 }} />
@@ -370,14 +364,13 @@ export function VariantA() {
 
       {/* ------------------------------------------------------ footer */}
       <footer
-        className="font-mono"
+        className="font-mono cv-footer"
         style={{
           display: "flex",
           flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 16,
-          borderTop: "1px solid var(--border)",
           padding: "18px 28px",
           fontSize: 11,
           color: "var(--muted-foreground)",
@@ -397,15 +390,20 @@ export function VariantA() {
           &nbsp;&nbsp;lumagram · MIT · icon assets remain property of their
           owners
         </p>
-        <a
-          className="ul"
-          href="https://luminary-dev.xyz"
-          target="_blank"
-          rel="noreferrer"
-          style={{ color: "var(--foreground)" }}
-        >
-          luminary-dev.xyz
-        </a>
+        <span style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <Link className="ul" href="/docs" style={{ color: "var(--foreground)" }}>
+            Docs
+          </Link>
+          <a
+            className="ul"
+            href="https://luminary-dev.xyz"
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: "var(--foreground)" }}
+          >
+            luminary-dev.xyz
+          </a>
+        </span>
       </footer>
     </div>
   );

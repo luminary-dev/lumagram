@@ -3,6 +3,7 @@ import { ArrowRight, Move, GitBranch, Type, Download } from "lucide-react";
 import { Reveal } from "@/components/docs/reveal";
 import { DocsThemeToggle } from "@/components/docs/theme-toggle";
 import { DialectTabs } from "@/components/docs/dialect-tabs";
+import { DocsToc } from "@/components/docs/toc";
 import "./docs.css";
 
 /**
@@ -119,6 +120,14 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 export default function DocsPage() {
   return (
     <div className="ld-root">
+      {/* Ambient frosted-glass backdrop: heavily blurred brand-tinted blobs. */}
+      <div className="aurora" aria-hidden="true">
+        <span className="aurora-blob aurora-1" />
+        <span className="aurora-blob aurora-2" />
+        <span className="aurora-blob aurora-3" />
+        <span className="aurora-blob aurora-4" />
+      </div>
+
       <header className="ld-header">
         <div className="ld-container ld-header-inner">
           <Link href="/" className="ld-wordmark">
@@ -172,13 +181,7 @@ export default function DocsPage() {
         <aside className="ld-aside">
           <div className="ld-aside-sticky">
             <div className="ld-aside-label">on this page</div>
-            <nav className="ld-toc" aria-label="On this page">
-              {SECTIONS.map((s) => (
-                <a key={s.href} href={s.href} className="ld-toclink">
-                  {s.label}
-                </a>
-              ))}
-            </nav>
+            <DocsToc sections={SECTIONS.map(({ href, label }) => ({ href, label }))} />
             <Link href="/app" className="ld-pill">
               <span className="ld-pill-fill" aria-hidden="true" />
               <span className="ld-pill-label">Try it now</span>

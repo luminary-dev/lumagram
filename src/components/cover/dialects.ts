@@ -3,16 +3,19 @@
 
 /** DSL script typed out character-by-character in the hero demo. */
 export const SCRIPT =
-  "title Checkout path\nUsers -> CDN (cloudfront)\nvpc prod {\n  ALB -> EC2 -> RDS\n}\nCDN -> ALB : https";
+  "title Checkout path\nUsers -> CDN (cloudfront)\nvpc prod {\n  ALB -> EC2 -> RDS : sql\n  EC2 -> Redis (elasticache)\n}\nCDN -> ALB : https";
 
-/* Demo icons — existing app assets (identical to the design's ./graphics SVGs,
-   which only differed in tag serialization). Paths verified on disk. */
+/* Demo icons — these are the exact paths the studio's own resolver returns for
+   each nickname (verified against resolveService() in src/lib/catalog.ts), so
+   the hero mockup shows the same marks a user gets after typing the script.
+   Note `users` resolves to the AWS legacy resource icon, not general/shapes. */
 export const DEMO_ICONS = {
-  users: "/graphics/general/shapes/users01.svg",
+  users: "/graphics/aws/legacy/resource/Users.svg",
   cdn: "/graphics/aws/Networking-Content-Delivery/CloudFront.svg",
   alb: "/graphics/aws/Networking-Content-Delivery/Elastic-Load-Balancing.svg",
   ec2: "/graphics/aws/Compute/EC2.svg",
   rds: "/graphics/aws/Database/RDS.svg",
+  redis: "/graphics/aws/Database/ElastiCache.svg",
 } as const;
 
 export type DialectKey = "native" | "eraser" | "mermaid";

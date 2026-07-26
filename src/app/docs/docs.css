@@ -6,8 +6,11 @@
    Design-only extras (the hairline row divider) stay scoped here. */
 
 .ld-root {
+  position: relative;
+  z-index: 1;
   min-height: 100dvh;
-  background: var(--background);
+  /* transparent so the fixed .aurora backdrop shows through the glass panels */
+  background: transparent;
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -17,11 +20,15 @@
   --ld-hair: rgba(255, 255, 255, 0.14);
 }
 
-.ld-root a {
+/* `:where()` keeps these base link rules at zero specificity so component
+   classes (.ld-pill, .ld-btn-primary …) win without needing overrides —
+   previously `.ld-root a` beat them and forced buttons to inherit --foreground,
+   which rendered the pills as same-color-on-same-color. */
+.ld-root :where(a) {
   color: inherit;
   text-decoration: none;
 }
-.ld-root a:hover {
+.ld-root :where(a:hover) {
   color: var(--primary);
 }
 .ld-root a:focus-visible,
@@ -71,9 +78,10 @@
   position: sticky;
   top: 0;
   z-index: 60;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in oklab, var(--background) 84%, transparent);
-  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--glass-edge);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
 }
 .ld-header-inner {
   display: flex;
@@ -116,13 +124,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: var(--glass-shadow);
   color: var(--foreground);
   cursor: pointer;
+  transition: background-color 0.3s, border-color 0.3s;
+}
+.ld-theme-btn:hover {
+  background: var(--glass-bg-strong);
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 .ld-btn-primary {
   display: inline-flex;
@@ -196,12 +212,26 @@
   align-items: center;
   gap: 7px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  padding: 8px 15px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: var(--glass-shadow);
+  padding: 9px 16px;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted-foreground);
+  transition:
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+.ld-root a.ld-chip:hover {
+  transform: translateY(-2px);
+  background: var(--glass-bg-strong);
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+  color: var(--foreground);
 }
 .ld-chip strong {
   color: var(--primary);
@@ -215,7 +245,7 @@
   gap: 0;
 }
 .ld-aside {
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--glass-edge);
   padding: 40px 24px 60px 0;
 }
 .ld-aside-sticky {
@@ -249,6 +279,17 @@
 .ld-root a.ld-toclink:hover {
   border-left-color: var(--primary);
   color: var(--foreground);
+}
+/* Scroll-spy: the section currently in view is highlighted in the rail. */
+.ld-toclink[aria-current="true"] {
+  border-left-color: var(--primary);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--primary) 14%, transparent),
+    transparent
+  );
+  color: var(--foreground);
+  font-weight: 600;
 }
 .ld-main {
   padding: 40px 0 96px 44px;
@@ -285,13 +326,16 @@
 /* ---------- cards & code ---------- */
 .ld-card {
   margin-top: 22px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
   overflow: hidden;
-  background: var(--card);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow: var(--glass-shadow-lg);
 }
 .ld-card-head {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--glass-edge);
   padding: 10px 18px;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -328,10 +372,22 @@
   gap: 14px;
 }
 .ld-step {
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--card);
-  padding: 18px;
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow: var(--glass-shadow);
+  padding: 20px;
+  transition:
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+.ld-step:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--glass-shadow-lg);
+  border-color: color-mix(in oklab, var(--primary) 34%, transparent);
 }
 .ld-step-n {
   font-family: var(--font-mono);
@@ -361,22 +417,25 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .ld-split > :first-child {
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--glass-edge);
 }
 .ld-preview {
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--muted);
+  background: var(--glass-bg-soft);
 }
 .ld-prow {
   display: flex;
   align-items: center;
   gap: 12px;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--card);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  box-shadow: var(--glass-shadow);
   padding: 9px 12px;
 }
 .ld-prow img {
@@ -482,9 +541,12 @@
   display: flex;
   gap: 6px;
   padding: 5px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
-  background: var(--muted);
+  background: var(--glass-bg-soft);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: var(--glass-shadow);
   width: max-content;
   max-width: 100%;
 }
@@ -599,10 +661,19 @@
 .ld-cta {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
-  background: color-mix(in oklab, var(--primary) 9%, transparent);
-  padding: 44px 36px;
+  border-radius: 24px;
+  border: 1px solid color-mix(in oklab, var(--primary) 34%, transparent);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--primary) 13%, transparent),
+      transparent 60%
+    ),
+    var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow: var(--glass-shadow-lg);
+  padding: 46px 38px;
 }
 .ld-cta h2 {
   margin: 0;
@@ -621,18 +692,21 @@
 }
 
 /* ---------- pill button ---------- */
+/* Highlighted primary action — matches the landing page's accent CTA. */
 .ld-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--foreground);
+  background: var(--primary);
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--primary) 40%, transparent);
   padding: 12px 20px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--background);
+  color: var(--primary-foreground);
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .ld-pill:hover {
@@ -647,7 +721,7 @@
   position: absolute;
   inset: 0;
   transform: translateY(100%);
-  background: var(--primary);
+  background: var(--foreground);
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .ld-pill:hover .ld-pill-fill {
@@ -661,10 +735,10 @@
     color 0.3s,
     transform 0.3s;
 }
-.ld-root a.ld-pill:hover .ld-pill-label,
-.ld-root a.ld-pill:hover .ld-pill-arrow,
-.ld-root a.ld-pill:hover {
-  color: var(--primary-foreground);
+/* On hover the ink fill rises, so the label flips to the background color. */
+.ld-pill:hover .ld-pill-label,
+.ld-pill:hover .ld-pill-arrow {
+  color: var(--background);
 }
 .ld-pill:hover .ld-pill-arrow {
   transform: translateX(4px);
@@ -702,7 +776,10 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--glass-edge);
+  background: var(--glass-bg-soft);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
   padding: 18px 28px;
   font-family: var(--font-mono);
   font-size: 11px;
@@ -785,5 +862,20 @@
   }
   .ld-btn-primary {
     padding: 9px 14px;
+  }
+}
+
+/* Browsers without backdrop-filter get opaque surfaces so text stays legible. */
+@supports not (backdrop-filter: blur(1px)) {
+  .ld-header,
+  .ld-chip,
+  .ld-card,
+  .ld-step,
+  .ld-prow,
+  .ld-tabs,
+  .ld-cta,
+  .ld-footer,
+  .ld-theme-btn {
+    background: var(--card);
   }
 }

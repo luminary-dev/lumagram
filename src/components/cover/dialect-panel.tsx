@@ -75,16 +75,7 @@ export function SyntaxSectionA() {
             </Link>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              gap: 6,
-              padding: 5,
-              border: "1px solid var(--border)",
-              borderRadius: 999,
-              background: "var(--muted)",
-            }}
-          >
+          <div className="cv-glass-seg" style={{ display: "flex", gap: 6, padding: 5 }}>
             {DIALECT_TABS.map((t) => {
               const active = dialect === t.key;
               return (
@@ -114,14 +105,8 @@ export function SyntaxSectionA() {
         </Reveal>
 
         <Reveal
-          className="cv-syntax-grid"
-          style={{
-            marginTop: 32,
-            border: "1px solid var(--border)",
-            borderRadius: 20,
-            overflow: "hidden",
-            background: "var(--card)",
-          }}
+          className="cv-syntax-grid cv-glass-card"
+          style={{ marginTop: 32 }}
         >
           <div className="cv-syntax-left">
             <div
