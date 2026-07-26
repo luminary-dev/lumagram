@@ -4,6 +4,7 @@ import { Reveal } from "./reveal";
 import { StudioDemo } from "./typing-demo";
 import { SyntaxSectionA } from "./dialect-panel";
 import { CoverThemeToggle } from "./theme-toggle";
+import { ScrollBlur } from "@/components/scroll-blur";
 
 /** Slide-fill CTA pill — the highlighted accent action used across the page. */
 function PillA({
@@ -59,6 +60,9 @@ export function VariantA() {
         <span className="aurora-blob aurora-3" />
         <span className="aurora-blob aurora-4" />
       </div>
+
+      {/* Progressive blur band under the 60px header, fades in on scroll. */}
+      <ScrollBlur top={60} />
 
       {/* ------------------------------------------------------ header */}
       <header className="cv-header">
@@ -139,21 +143,6 @@ export function VariantA() {
               "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
             maskImage:
               "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: "14%",
-            top: -60,
-            height: 380,
-            width: 760,
-            maxWidth: "100%",
-            background:
-              "radial-gradient(closest-side, var(--primary), transparent 70%)",
-            opacity: 0.13,
-            filter: "blur(70px)",
           }}
         />
         <div
@@ -284,22 +273,6 @@ export function VariantA() {
               "radial-gradient(ellipse 60% 70% at 50% 50%, black 10%, transparent 70%)",
             maskImage:
               "radial-gradient(ellipse 60% 70% at 50% 50%, black 10%, transparent 70%)",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: "20%",
-            height: 340,
-            width: 800,
-            maxWidth: "100%",
-            transform: "translateX(-50%)",
-            background:
-              "radial-gradient(closest-side, var(--primary), transparent 70%)",
-            opacity: 0.14,
-            filter: "blur(70px)",
           }}
         />
         <Reveal

@@ -241,48 +241,56 @@
   filter: blur(90px);
   will-change: transform;
 }
+/* Deliberately NOT brand-tinted: a lime wash over the whole page read as an
+   overlay rather than as depth. These are cool neutrals at low opacity — just
+   enough value variation for the glass to refract, no perceptible hue cast.
+   The accent stays where it belongs: buttons, headings, code, arrows. */
 .aurora-1 {
   top: -14%;
   left: -6%;
   width: 52vw;
   height: 52vw;
-  background: color-mix(in oklab, var(--primary) 62%, transparent);
-  opacity: 0.3;
+  background: #94a3b8;
+  opacity: 0.1;
 }
 .aurora-2 {
   top: 18%;
   right: -12%;
   width: 46vw;
   height: 46vw;
-  background: color-mix(in oklab, #22d3ee 58%, transparent);
-  opacity: 0.16;
+  background: #cbd5e1;
+  opacity: 0.12;
 }
 .aurora-3 {
   bottom: -18%;
   left: 22%;
   width: 56vw;
   height: 56vw;
-  background: color-mix(in oklab, var(--primary) 48%, transparent);
-  opacity: 0.2;
+  background: #a8b3c2;
+  opacity: 0.09;
 }
 .aurora-4 {
   bottom: 6%;
   right: 4%;
   width: 34vw;
   height: 34vw;
-  background: color-mix(in oklab, #a78bfa 55%, transparent);
-  opacity: 0.14;
+  background: #b6c2d1;
+  opacity: 0.09;
 }
 .dark .aurora-1 {
-  opacity: 0.17;
+  background: #64748b;
+  opacity: 0.14;
 }
 .dark .aurora-2 {
-  opacity: 0.1;
+  background: #475569;
+  opacity: 0.13;
 }
 .dark .aurora-3 {
+  background: #52606f;
   opacity: 0.12;
 }
 .dark .aurora-4 {
+  background: #5b6875;
   opacity: 0.1;
 }
 
@@ -292,7 +300,6 @@
 .glass {
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -333,5 +340,60 @@
 @media (prefers-reduced-motion: reduce) {
   .aurora-blob {
     animation: none !important;
+  }
+}
+
+/* ------------------------------------------------- progressive scroll blur ---
+   Band under the sticky header (see components/scroll-blur.tsx). Each layer
+   blurs harder over a shorter mask, so the stack reads as a smooth top-to-
+   bottom blur ramp — `backdrop-filter` itself can't be graded across an axis.
+   z-index sits under the header (60) and above page content (1). */
+.scroll-blur {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 100px;
+  z-index: 55;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.scroll-blur.is-on {
+  opacity: 1;
+}
+.scroll-blur-layer {
+  position: absolute;
+  inset: 0;
+}
+.sb-1 {
+  backdrop-filter: blur(1px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
+}
+.sb-2 {
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 56%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 56%);
+}
+.sb-3 {
+  backdrop-filter: blur(7px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 10%, transparent 34%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 10%, transparent 34%);
+}
+.sb-4 {
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 18%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 18%);
+}
+/* Without mask support the stack would blur as four hard bands — hide it. */
+@supports not ((mask-image: linear-gradient(#000, transparent)) or
+  (-webkit-mask-image: linear-gradient(#000, transparent))) {
+  .scroll-blur {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-blur {
+    transition: none;
   }
 }

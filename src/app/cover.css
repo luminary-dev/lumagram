@@ -43,7 +43,6 @@
   border-bottom: 1px solid var(--glass-edge);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
 }
 /* Frosted card used for the studio mockup and the syntax panel. */
 .cv-glass-card {
@@ -52,7 +51,6 @@
   overflow: hidden;
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   box-shadow: var(--glass-shadow-lg);
 }
 /* Segmented control (dialect tabs). */
@@ -61,14 +59,12 @@
   border-radius: 999px;
   background: var(--glass-bg-soft);
   backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
   box-shadow: var(--glass-shadow);
 }
 .cv-footer {
   border-top: 1px solid var(--glass-edge);
   background: var(--glass-bg-soft);
   backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
 }
 @supports not (backdrop-filter: blur(1px)) {
   .cv-header,
@@ -140,7 +136,6 @@
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   box-shadow: var(--glass-shadow);
   color: var(--foreground);
   transition:
@@ -242,7 +237,6 @@
   padding: 3px 8px;
   background: var(--glass-bg-strong);
   backdrop-filter: blur(8px) saturate(180%);
-  -webkit-backdrop-filter: blur(8px) saturate(180%);
   box-shadow: var(--glass-shadow);
 }
 .tabbtn {

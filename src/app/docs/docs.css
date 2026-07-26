@@ -81,7 +81,6 @@
   border-bottom: 1px solid var(--glass-edge);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
 }
 .ld-header-inner {
   display: flex;
@@ -130,7 +129,6 @@
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
   box-shadow: var(--glass-shadow);
   color: var(--foreground);
   cursor: pointer;
@@ -215,7 +213,6 @@
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
   box-shadow: var(--glass-shadow);
   padding: 9px 16px;
   font-family: var(--font-mono);
@@ -331,7 +328,6 @@
   overflow: hidden;
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   box-shadow: var(--glass-shadow-lg);
 }
 .ld-card-head {
@@ -376,7 +372,6 @@
   border-radius: 18px;
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   box-shadow: var(--glass-shadow);
   padding: 20px;
   transition:
@@ -434,7 +429,6 @@
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-strong);
   backdrop-filter: blur(10px) saturate(180%);
-  -webkit-backdrop-filter: blur(10px) saturate(180%);
   box-shadow: var(--glass-shadow);
   padding: 9px 12px;
 }
@@ -545,7 +539,6 @@
   border-radius: 999px;
   background: var(--glass-bg-soft);
   backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
   box-shadow: var(--glass-shadow);
   width: max-content;
   max-width: 100%;
@@ -671,7 +664,6 @@
     ),
     var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   box-shadow: var(--glass-shadow-lg);
   padding: 46px 38px;
 }
@@ -779,7 +771,6 @@
   border-top: 1px solid var(--glass-edge);
   background: var(--glass-bg-soft);
   backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
   padding: 18px 28px;
   font-family: var(--font-mono);
   font-size: 11px;

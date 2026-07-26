@@ -4,6 +4,7 @@ import { Reveal } from "@/components/docs/reveal";
 import { DocsThemeToggle } from "@/components/docs/theme-toggle";
 import { DialectTabs } from "@/components/docs/dialect-tabs";
 import { DocsToc } from "@/components/docs/toc";
+import { ScrollBlur } from "@/components/scroll-blur";
 import "./docs.css";
 
 /**
@@ -127,6 +128,9 @@ export default function DocsPage() {
         <span className="aurora-blob aurora-3" />
         <span className="aurora-blob aurora-4" />
       </div>
+
+      {/* Progressive blur band under the 60px header, fades in on scroll. */}
+      <ScrollBlur top={60} />
 
       <header className="ld-header">
         <div className="ld-container ld-header-inner">
