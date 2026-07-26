@@ -3,21 +3,21 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Interactive hero backdrop. Three pixel-aligned plates per theme:
+ * Hero backdrop: an exploded 3D architecture diagram rendered as three depth
+ * layers per theme (far / subject / near), parallaxed against the cursor.
  *
- *   base  — dim circuit, the resting state
- *   alt   — same circuit, different traces lit; cycles against base for drift
- *   lit   — the whole board surging; far too loud to show statically, so it is
- *           only ever revealed through a mask
+ * Parallax is what makes a flat image read as dimensional — the layers move at
+ * different rates, so the near slabs sweep past the far ones. The whole stack
+ * also tilts slightly on a perspective container, which sells the 3D more than
+ * any amount of glow did.
  *
- * On pointer enter the lit plate sweeps across once (the "surge"), then a
- * spotlight follows the cursor, energising whatever part of the circuit you
- * point at. The spotlight position is a CSS custom property registered with
- * @property, so the browser interpolates it and the light trails the cursor
- * instead of snapping to it — that lag is most of what sells the effect.
+ * Cursor position is written to `--px` / `--py` as a -0.5…0.5 offset from the
+ * hero's centre. Both are registered with @property, so the browser interpolates
+ * them and the layers *drift* toward the cursor rather than snapping — the lag
+ * is the effect.
  *
- * Listeners are attached to the parent hero <section> so the page stays a
- * server component; this layer itself is pointer-events: none.
+ * Listeners attach to the parent hero <section> so the page stays a server
+ * component; this layer is aria-hidden and pointer-events: none.
  */
 export function HeroBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
@@ -28,11 +28,10 @@ export function HeroBackdrop() {
     if (!layer || !host) return;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Coarse pointers have no hover; leave the calm resting state alone.
+    // No cursor to follow on touch; the static composition stands on its own.
     if (window.matchMedia("(pointer: coarse)").matches) return;
 
     let frame = 0;
-    let surgeTimer: ReturnType<typeof setTimeout> | undefined;
 
     const move = (e: PointerEvent) => {
       if (frame) return;
@@ -40,27 +39,19 @@ export function HeroBackdrop() {
       frame = requestAnimationFrame(() => {
         frame = 0;
         const r = host.getBoundingClientRect();
-        layer.style.setProperty("--hero-mx", `${clientX - r.left}px`);
-        layer.style.setProperty("--hero-my", `${clientY - r.top}px`);
+        if (!r.width || !r.height) return;
+        layer.style.setProperty("--px", `${(clientX - r.left) / r.width - 0.5}`);
+        layer.style.setProperty("--py", `${(clientY - r.top) / r.height - 0.5}`);
       });
     };
 
-    const enter = (e: PointerEvent) => {
-      // Seed the position before the spotlight opens, or it expands from
-      // wherever the cursor was last time.
-      const r = host.getBoundingClientRect();
-      layer.style.setProperty("--hero-mx", `${e.clientX - r.left}px`);
-      layer.style.setProperty("--hero-my", `${e.clientY - r.top}px`);
-      layer.classList.add("is-live");
-      // Restart the sweep on every entry rather than only the first.
-      layer.classList.remove("is-surging");
-      void layer.offsetWidth; // reflow so the animation can replay
-      layer.classList.add("is-surging");
-      clearTimeout(surgeTimer);
-      surgeTimer = setTimeout(() => layer.classList.remove("is-surging"), 1300);
+    const enter = () => layer.classList.add("is-live");
+    const leave = () => {
+      layer.classList.remove("is-live");
+      // Ease back to rest instead of holding the last cursor offset.
+      layer.style.setProperty("--px", "0");
+      layer.style.setProperty("--py", "0");
     };
-
-    const leave = () => layer.classList.remove("is-live");
 
     host.addEventListener("pointerenter", enter);
     host.addEventListener("pointermove", move);
@@ -70,45 +61,35 @@ export function HeroBackdrop() {
       host.removeEventListener("pointermove", move);
       host.removeEventListener("pointerleave", leave);
       if (frame) cancelAnimationFrame(frame);
-      clearTimeout(surgeTimer);
     };
   }, []);
 
   return (
     <div className="hero-bg" ref={ref} aria-hidden="true">
-      {/* eslint-disable @next/next/no-img-element */}
       {(["light", "dark"] as const).map((theme) => (
         <div key={theme} className={`hero-theme hero-theme-${theme}`}>
-          <img
-            className="hero-plate hero-plate-base"
-            src={`/hero/hero-${theme}.webp`}
-            alt=""
-            fetchPriority="high"
-          />
-          <img
-            className="hero-plate hero-plate-alt"
-            src={`/hero/hero-${theme}-alt.webp`}
-            alt=""
-          />
-          <img
-            className="hero-plate hero-plate-lit"
-            src={`/hero/hero-${theme}-lit.webp`}
-            alt=""
-            loading="lazy"
-          />
-          <img
-            className="hero-plate hero-plate-surge"
-            src={`/hero/hero-${theme}-lit.webp`}
-            alt=""
-            loading="lazy"
-          />
-          {/* Blended pool of accent light under the cursor. Without this the
-              reveal is nearly invisible in light theme, where the lit plate
-              only recolours hairlines against white. */}
-          <span className="hero-glow" />
+          <div className="hero-stage">
+            {/* eslint-disable @next/next/no-img-element */}
+            <img
+              className="hero-layer hero-layer-back"
+              src={`/hero/hero3d-${theme}-back.webp`}
+              alt=""
+            />
+            <img
+              className="hero-layer hero-layer-mid"
+              src={`/hero/hero3d-${theme}-mid.webp`}
+              alt=""
+              fetchPriority="high"
+            />
+            <img
+              className="hero-layer hero-layer-front"
+              src={`/hero/hero3d-${theme}-front.webp`}
+              alt=""
+            />
+            {/* eslint-enable @next/next/no-img-element */}
+          </div>
         </div>
       ))}
-      {/* eslint-enable @next/next/no-img-element */}
     </div>
   );
 }

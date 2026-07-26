@@ -1,115 +1,103 @@
-# Hero backdrop plates
+# Hero backdrop — exploded 3D diagram
 
-Six WebP plates (~124 KB total) used by
+Six transparent WebP layers (~140 KB per theme) used by
 `src/components/cover/hero-backdrop.tsx`.
 
-| file                  | role                                                    |
-| --------------------- | ------------------------------------------------------- |
-| `hero-light.webp`     | light, **base** — dim circuit, the resting state         |
-| `hero-light-alt.webp` | light, **alt** — different traces lit, cycles with base  |
-| `hero-light-lit.webp` | light, **lit** — whole board surging, mask-only          |
-| `hero-dark.webp`      | dark, base                                               |
-| `hero-dark-alt.webp`  | dark, alt                                                |
-| `hero-dark-lit.webp`  | dark, lit                                                |
+| file                       | depth tier | treatment                          |
+| -------------------------- | ---------- | ---------------------------------- |
+| `hero3d-light-back.webp`   | far        | 5px blur, 50% alpha                |
+| `hero3d-light-mid.webp`    | subject    | sharp, full alpha                  |
+| `hero3d-light-front.webp`  | near       | 14px blur, 60% alpha               |
+| `hero3d-dark-back.webp`    | far        | as above                           |
+| `hero3d-dark-mid.webp`     | subject    | as above                           |
+| `hero3d-dark-front.webp`   | near       | as above                           |
 
-## How the "video" works
+## How the depth works
 
-There is no video. Each theme has three **pixel-aligned** plates and the
-interaction composites them:
+The layers are transparent PNG-style plates composited over the page
+background, each translated at a different rate against the cursor (`16px` far,
+`38px` subject, `74px` near) inside a `perspective: 1200px` container that also
+tilts a few degrees. Parallax is what makes a still image read as dimensional.
 
-- **resting** — base only; the page is completely still.
-- **pointer enter** — a bright diagonal band of the `lit` plate sweeps across
-  once (`@keyframes hero-surge`), announcing the effect.
-- **while hovering** — a spotlight follows the cursor, revealing the `lit` plate
-  through a radial mask, so the circuit energises wherever you point. The
-  spotlight centre is a `@property`-registered custom property, so the browser
-  interpolates it and the light *trails* the cursor rather than snapping — that
-  lag is most of what sells it. Meanwhile `base` and `alt` cross-fade for drift.
+Cursor position lands in `--px` / `--py` as a −0.5…0.5 offset from the hero
+centre. Both are registered with `@property` so the browser interpolates them
+and the layers drift rather than snap.
 
-The `lit` plate is far too loud to display statically; it only ever appears
-through a mask. A blended radial `.hero-glow` pool rides along with it
-(`multiply` in light, `screen` in dark) — without that the reveal is nearly
-invisible in light theme, where the lit plate only recolours hairlines
-against white.
-
-Rules that must hold if you regenerate:
-
-1. **The plates must share geometry.** `alt` and `lit` are produced with the
-   image *edit* endpoint using the base plate as input — never regenerated from
-   the prompt. A fresh generation shifts every line and the cross-fade becomes
-   a cut. Measured: base↔alt mean per-pixel difference ~1–2/255 with only
-   0.13% (light) / 0.49% (dark) of pixels changed. `lit` deliberately diverges
-   more (the glow thickens every line) — edge overlap with base is 73% dark /
-   59% light, which is fine for a masked reveal but would be too loose for a
-   straight cross-fade.
-2. **The left 40% must be identical between base and alt**, or the headline
-   appears to flicker. Currently 0.00% of pixels differ in that region.
+Only `scale` is transitioned on the subject layer. Transitioning `transform`
+there as well would double-smooth it (the custom-property interpolation already
+eases everything) and the subject would visibly lag the other two.
 
 ## Regenerating
 
-Model: `gpt-image-2`, size `1536x1024`. `input_fidelity` is **not** supported on
-this model — it is silently rejected, so alignment relies on the edit endpoint
-plus an explicit "keep the geometry identical" instruction.
+**Model: `gpt-image-1`, not `gpt-image-2`.** `gpt-image-2` rejects
+`background: "transparent"` outright ("Transparent background is not supported
+for this model"), and transparency is the whole point here. Size `1536x1024`,
+`output_format: png`, `quality: high` for the subject layer and `medium` for the
+blurred ones.
 
 Export `OPENAI_API_KEY` from your environment — never commit it.
 
-Frame 1, `POST /v1/images/generations`:
+### Three failure modes, all learned the hard way
+
+1. **Don't say "glass."** Asking for glass or smoked-glass slabs on a
+   transparent background makes the model knock out the card *faces* too — you
+   get hollow wireframe outlines, not solid objects. Say **opaque satin-finish
+   tile**, and add explicitly: "the card faces are OPAQUE and filled edge to
+   edge with solid colour — NOT see-through, NOT glass, NOT translucent."
+2. **Don't ask for blur.** A heavily out-of-focus layer on a transparent
+   background came back **100% empty** — blurred low-alpha pixels are
+   indistinguishable from background to the knockout. Generate every layer
+   **sharp** and apply Gaussian blur in post.
+3. **Don't trust the framing instruction.** The model drifts content into the
+   left of the frame however firmly you forbid it, and that's where the headline
+   sits. Placement is therefore done in post: crop to the alpha bbox, fit inside
+   a per-tier target box, then multiply a left-edge ramp into alpha so anything
+   reaching toward the headline dissolves rather than ending on a hard line.
+
+### Subject-layer prompt
 
 ```
-Ultra-minimal abstract technical background, extremely subtle and low contrast.
-Clean off-white canvas, #FFFFFF fading to #F7F7F5.        <-- dark: deep charcoal #0B0B0D
-Very thin hairline circuit-like traces in cool light grey #CBD5E1 travelling left to
-right with crisp 90-degree right-angled bends, like an orthogonal graph layout or PCB
-routing. A handful of small rounded-rectangle nodes sit at the junctions, rendered as
-pale frosted glass tiles with soft diffuse shadows. Two or three individual traces glow
-faintly in chartreuse #84CC16 at roughly 15% opacity - a whisper of accent, not a wash.
-Soft pale grey depth-of-field blur far behind. Flat, precise, editorial, Swiss graphic
-design sensibility, generous negative space.
+An exploded three-dimensional architecture diagram: six to eight rounded-rectangle cards of
+varying sizes floating at different depths and angles in three-quarter perspective, connected
+by smooth glossy tube-like ribbons with real volume that curve elegantly through the air
+between them, like a network graph pulled apart in space. Sharp focus, strong sense of depth
+and perspective, elegant staggered composition, clear separation between the cards. This is
+the hero subject.
 
-Wide 16:10 landscape composition intended as a website hero background. The left 40% of
-the frame must stay almost empty and uncluttered so headline text can sit over it
-legibly; visual interest concentrated in the right half and toward the edges. Nothing
-crosses the centre with high contrast. Absolutely no text, no letters, no numbers, no
-words, no logos, no icons, no UI elements, no buttons, no people, no hands, no watermarks.
+<MATERIAL>  Each card is a SOLID three-dimensional slab with real thickness and visible
+bevelled side faces, like a satin-finish anodised aluminium tile 20mm thick. CRITICAL: the
+card faces are OPAQUE and filled edge to edge with solid colour - they are NOT see-through,
+NOT glass, NOT translucent, and you must never let the background show through a card. The
+faces are filled solid gunmetal and graphite grey (#333A45 to #4A5361), clearly LIGHTER than
+a black background so every card reads distinctly, with soft gradients across each face,
+glossy specular highlights and subtle reflections. Delicate luminous chartreuse #A3E635 rim
+light traces the edges. Connector ribbons glow softly in chartreuse. Moody cinematic product
+lighting, photoreal 3D render, octane quality.
+
+Only the empty space AROUND and BETWEEN the objects is transparent - the objects themselves
+are fully opaque, solid and richly shaded, never hollow outlines or wireframes. No backdrop,
+no floor, no ground plane, no environment. Wide landscape framing: place all objects in the
+RIGHT HALF of the frame and leave the entire left 40% completely empty and transparent.
+Absolutely no text, no letters, no numbers, no logos, no icons, no symbols, no UI - the card
+faces are blank.
 ```
 
-Dark variant swaps the canvas to `#0B0B0D`, traces to `#3F4652`, accent to
-`#A3E635`, node tiles to dark smoked glass, and asks for "faint fibre-optic
-light bleeding into the dark".
+Light theme swaps the material to satin-finish ceramic, faces `#F2F4F7`–`#D8DEE6`,
+chartreuse `#84CC16` on a few ribbons only, bright airy studio lighting.
 
-Frame 2, `POST /v1/images/edits` with frame 1 as `image`:
+The **far** layer asks for small distant cards, the **near** layer for just two
+large cards cropped by the frame edge — both generated sharp, blurred in post.
 
-```
-Keep the composition and geometry of this image EXACTLY as it is: every hairline trace,
-every 90-degree bend, and every rounded-rectangle node tile must remain in precisely the
-same position, at the same size, with the same neutral grey colour and the same
-background. Change ONLY the lighting: move the glowing #A3E635 chartreuse accent onto a
-DIFFERENT two or three traces than the ones currently lit, letting the previously lit
-traces fade back to the same neutral grey as their neighbours. Add three or four small
-bright #A3E635 pulse points sitting directly on the trace lines at new positions along
-their length, each with a soft compact bloom, as if light is travelling through the
-circuit. Keep the left 40% of the frame empty and unchanged. Do not move, add, or remove
-any line, node, or shape. No text, no letters, no numbers, no logos, no icons.
-```
+### Post-processing
 
-Frame 3 (`lit`), also `POST /v1/images/edits` with the **base** plate as
-`image` — prefixed with the same "keep the geometry" paragraph as frame 2:
+Crop to alpha bbox → fit inside the tier's target box (preserving aspect, so
+nothing crops off the right edge) → Gaussian blur → scale alpha → composite onto
+a 1536×1024 transparent canvas → multiply a left-edge ramp into alpha → save
+WebP `quality=88, exact=True` (`exact` matters: without it WebP may discard
+RGB values under transparent pixels and fringe the edges).
 
-```
-Now power the whole circuit on. Every trace line glows in bright chartreuse #A3E635 with a
-luminous core and a soft halo bleeding into the dark background. Every rounded-rectangle
-node tile is lit from within, with a bright chartreuse rim on its edges and a gentle inner
-glow. Scatter many small brilliant white-green pulse points along all the traces at
-junctions and midpoints, each with a compact bloom. Add subtle volumetric light scatter and
-a faint atmospheric haze around the densest cluster of traces. The effect should look like
-an entire circuit board surging with energy - dramatic, radiant, high contrast against the
-near-black background, while the traces themselves stay exactly where they were.
-```
+## History
 
-For the light `lit` plate, swap to `#84CC16` and add: "Keep the canvas itself
-bright and clean — the glow must read clearly against a near-white background,
-so favour saturated line colour and crisp bright pulse points over soft bloom."
-
-Then convert PNG → WebP at quality 84. The source PNGs are ~1.2–1.8 MB and
-compress ~97–99% because the artwork is mostly smooth gradient; check the dark
-plates for banding after any quality change.
+The previous backdrop was a flat circuit-trace plate with a cursor spotlight
+(commits `fd752a7` / `5541aec`). Those plates were removed when this replaced
+them; recover them from git history if ever wanted.

@@ -368,28 +368,22 @@
 }
 
 /* ------------------------------------------------------- hero backdrop ---
-   Three pixel-aligned plates per theme (base / alt / lit, see
-   components/cover/hero-backdrop.tsx). The lit plate is the whole circuit
-   surging — far too loud to show statically, so it only ever appears through
-   a mask: a one-shot sweep on pointer enter, then a spotlight tracking the
-   cursor. ~124 KB for all six plates. */
+   Exploded 3D diagram in three depth layers per theme (see
+   components/cover/hero-backdrop.tsx). Depth comes from parallax + a slight
+   tilt, not from glow — the previous accent haze was overpowering.
+   ~140 KB per theme, transparent WebP over the page background. */
 
-/* Registered so the browser can interpolate them. Transitioning the spotlight
-   centre is what makes the light trail the cursor instead of snapping. */
-@property --hero-mx {
-  syntax: "<length-percentage>";
+/* Registered so the browser interpolates them: the layers drift toward the
+   cursor instead of snapping, and that lag is most of the effect. */
+@property --px {
+  syntax: "<number>";
   inherits: true;
-  initial-value: 50%;
+  initial-value: 0;
 }
-@property --hero-my {
-  syntax: "<length-percentage>";
+@property --py {
+  syntax: "<number>";
   inherits: true;
-  initial-value: 50%;
-}
-@property --hero-r {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
+  initial-value: 0;
 }
 
 .hero-bg {
@@ -397,16 +391,11 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  --hero-mx: 50%;
-  --hero-my: 50%;
-  --hero-r: 0px;
+  --px: 0;
+  --py: 0;
   transition:
-    --hero-mx 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-    --hero-my 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-    --hero-r 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.hero-bg.is-live {
-  --hero-r: 340px;
+    --px 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    --py 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .hero-theme-dark {
@@ -419,128 +408,57 @@
   display: block;
 }
 
-.hero-plate {
+/* Perspective container: the whole stack tilts a few degrees toward the
+   cursor, which reads as dimensional far more cheaply than real 3D. */
+.hero-stage {
+  position: absolute;
+  inset: 0;
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--px) * 5deg)) rotateX(calc(var(--py) * -3.5deg));
+}
+
+.hero-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  /* Crop from the left first: the busy half is on the right, the left is the
-     intentionally empty area the headline sits over. */
-  object-fit: cover;
+  /* `contain` keeps the composed placement intact; `cover` would re-crop and
+     undo the left-hand clearance baked into the plates. */
+  object-fit: contain;
   object-position: right center;
 }
-.hero-plate-base {
-  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+
+/* Depth rates: the near layer travels furthest, the far layer barely moves. */
+.hero-layer-back {
+  transform: translate3d(calc(var(--px) * 16px), calc(var(--py) * 11px), 0);
 }
-.hero-live:hover .hero-plate-base {
-  transform: scale(1.04);
+.hero-layer-mid {
+  transform: translate3d(calc(var(--px) * 38px), calc(var(--py) * 24px), 0);
+}
+.hero-layer-front {
+  transform: translate3d(calc(var(--px) * 74px), calc(var(--py) * 46px), 0);
 }
 
-/* Ambient drift: base <-> alt cross-fade, only while hovering, so the resting
-   page stays completely still. */
-@keyframes hero-frame-cross {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 0.85;
-  }
+/* Hovering lifts the subject a touch, so the hero acknowledges the cursor
+   without a colour wash.
+   Note: only `scale` transitions here. Transitioning `transform` as well would
+   double-smooth it — the --px/--py interpolation already eases every layer — and
+   the subject would visibly lag behind the near and far layers. */
+.hero-layer-mid {
+  transition: scale 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.hero-plate-alt {
-  opacity: 0;
-}
-.hero-bg.is-live .hero-plate-alt {
-  animation: hero-frame-cross 1.6s ease-in-out infinite alternate;
+.hero-bg.is-live .hero-layer-mid {
+  scale: 1.03;
 }
 
-/* Cursor spotlight. Radius animates 0 -> 380px on enter, and the soft stop
-   ramp keeps the edge from reading as a hard circle. */
-.hero-plate-lit {
-  opacity: 0;
-  transition: opacity 0.45s ease;
-  -webkit-mask-image: radial-gradient(
-    circle var(--hero-r) at var(--hero-mx) var(--hero-my),
-    #000 0%,
-    rgba(0, 0, 0, 0.85) 38%,
-    rgba(0, 0, 0, 0.35) 66%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    circle var(--hero-r) at var(--hero-mx) var(--hero-my),
-    #000 0%,
-    rgba(0, 0, 0, 0.85) 38%,
-    rgba(0, 0, 0, 0.35) 66%,
-    transparent 100%
-  );
-}
-.hero-bg.is-live .hero-plate-lit {
-  opacity: 0.88;
-}
-
-/* One-shot surge: a bright diagonal band of the lit plate sweeps the hero on
-   entry, so the effect announces itself before the spotlight takes over. */
-.hero-plate-surge {
-  opacity: 0;
-  -webkit-mask-image: linear-gradient(
-    100deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.5) 6%,
-    #000 12%,
-    #000 17%,
-    rgba(0, 0, 0, 0.5) 23%,
-    transparent 30%
-  );
-  mask-image: linear-gradient(
-    100deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.5) 6%,
-    #000 12%,
-    #000 17%,
-    rgba(0, 0, 0, 0.5) 23%,
-    transparent 30%
-  );
-  -webkit-mask-size: 220% 100%;
-  mask-size: 220% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: -120% 0;
-  mask-position: -120% 0;
-}
-@keyframes hero-surge {
-  0% {
-    opacity: 0;
-    -webkit-mask-position: -120% 0;
-    mask-position: -120% 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    -webkit-mask-position: 120% 0;
-    mask-position: 120% 0;
-  }
-}
-.hero-bg.is-surging .hero-plate-surge {
-  animation: hero-surge 1.25s cubic-bezier(0.32, 0, 0.28, 1);
-}
-
-/* No @property support: custom props still apply, the spotlight just snaps
-   to the cursor rather than trailing it. Nothing breaks. */
 @media (prefers-reduced-motion: reduce) {
   .hero-bg,
-  .hero-plate,
-  .hero-plate-base {
+  .hero-stage,
+  .hero-layer,
+  .hero-layer-mid {
     transition: none;
-  }
-  .hero-bg.is-live .hero-plate-alt,
-  .hero-bg.is-surging .hero-plate-surge {
-    animation: none;
-  }
-  .hero-live:hover .hero-plate-base {
     transform: none;
+    scale: none;
   }
 }
