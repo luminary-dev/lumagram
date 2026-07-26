@@ -334,3 +334,70 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------- hero backdrop ---
+   Two pixel-aligned frames of the same routing artwork per theme (see
+   components/cover/hero-backdrop.tsx). Cross-fading them on hover fakes a
+   video loop: the alt frame lights different traces and relocates the pulse
+   points, so the circuit appears to carry light. Costs ~20 KB per theme. */
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Crop from the left first: the busy half is on the right, the left is the
+     intentionally empty area the headline sits over. */
+  object-fit: cover;
+  object-position: right center;
+  transition: transform 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Theme pairs swap in CSS so there's no hydration flash. */
+.hero-theme-dark {
+  display: none;
+}
+.dark .hero-theme-light {
+  display: none;
+}
+.dark .hero-theme-dark {
+  display: block;
+}
+.hero-plate-alt {
+  opacity: 0;
+}
+
+/* Hover the hero and the circuit comes alive. `alternate` on a half-cycle fade
+   gives a smooth ping-pong without a hard jump back to frame one. */
+@keyframes hero-frame-cross {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.hero-live:hover .hero-plate-alt {
+  animation: hero-frame-cross 1.3s ease-in-out infinite alternate;
+}
+/* A barely-there push-in adds parallax; 1.03 keeps headroom so `cover` never
+   exposes an edge. */
+.hero-live:hover .hero-plate {
+  transform: scale(1.03);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-live:hover .hero-plate-alt {
+    animation: none;
+    opacity: 0.55;
+  }
+  .hero-live:hover .hero-plate,
+  .hero-plate {
+    transform: none;
+    transition: none;
+  }
+}

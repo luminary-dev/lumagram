@@ -4,6 +4,7 @@ import { Reveal } from "./reveal";
 import { StudioDemo } from "./typing-demo";
 import { SyntaxSectionA } from "./dialect-panel";
 import { CoverThemeToggle } from "./theme-toggle";
+import { HeroBackdrop } from "./hero-backdrop";
 import { ScrollBlur } from "@/components/scroll-blur";
 
 /** Slide-fill CTA pill — the highlighted accent action used across the page. */
@@ -125,24 +126,29 @@ export function VariantA() {
         </div>
       </header>
 
-      {/* -------------------------------------------------------- hero */}
+      {/* -------------------------------------------------------- hero
+          `hero-live` is the hover target that animates the backdrop frames. */}
       <section
+        className="hero-live"
         style={{
           position: "relative",
           overflow: "hidden",
           borderBottom: "1px solid var(--border)",
         }}
       >
+        <HeroBackdrop />
         <div
           aria-hidden="true"
           className="dots"
           style={{
             position: "absolute",
             inset: 0,
+            /* Masked to the left, where the artwork is deliberately empty, so
+               the grid and the traces don't compete. */
             WebkitMaskImage:
-              "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
+              "radial-gradient(ellipse 70% 80% at 22% 20%, black 18%, transparent 66%)",
             maskImage:
-              "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
+              "radial-gradient(ellipse 70% 80% at 22% 20%, black 18%, transparent 66%)",
           }}
         />
         <div
