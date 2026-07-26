@@ -110,6 +110,8 @@ function stripVendor(s) {
   return s.replace(/^(amazon|aws|azure|microsoft|google cloud|google|gcp)\s+/i, "");
 }
 
+const DEDUP_EXEMPT = new Set(["aws/legacy/resource/Users.svg"]);
+
 function dedupKey(provider, label) {
   return `${provider}|${stripVendor(label).toLowerCase().replace(/[^a-z0-9]/g, "")}`;
 }
@@ -180,7 +182,10 @@ for (const provider of LEGACY_PROVIDERS) {
       c: category,
     };
     const k = dedupKey(entry.v, entry.l);
-    if (seenKeys.has(k)) {
+    // canonical curated targets that must survive even when a same-key shape
+    // exists (e.g. the classic AWS "Users" actor vs the generic users shape)
+    const exempt = DEDUP_EXEMPT.has(entry.p);
+    if (seenKeys.has(k) && !exempt) {
       stats.deduped++;
       continue; // the new pack (or an earlier legacy entry) already covers it
     }

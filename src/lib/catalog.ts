@@ -126,8 +126,10 @@ const CURATED: Array<[path: string, aliases: string[]]> = [
   // Generic actors (general shapes)
   ["general/shapes/key.svg", ["key", "credentials", "api key", "token"]],
   ["general/shapes/documents01.svg", ["file", "file text", "document", "doc", "report", "summary"]],
-  ["general/shapes/circle-user.svg", ["user", "actor", "customer", "person", "visitor"]],
-  ["general/shapes/users.svg", ["users", "customers", "people", "clients"]],
+  // the classic architecture-diagram person glyphs: end user + user group
+  ["aws/legacy/resource/User.svg", ["user", "end user", "actor", "person", "customer", "visitor"]],
+  ["aws/legacy/resource/Users.svg", ["users", "end users", "user group", "user groups", "team", "people", "customers", "clients", "audience"]],
+  ["general/shapes/circle-user.svg", ["profile", "account user"]],
   ["general/shapes/monitor01.svg", ["client", "browser", "desktop", "web client", "monitor", "screen"]],
   ["dev/bash.svg", ["terminal", "shell", "cli", "console", "bash"]],
   ["general/shapes/globe.svg", ["internet", "www"]],
