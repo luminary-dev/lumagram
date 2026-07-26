@@ -335,29 +335,80 @@
   }
 }
 
+/* Cursor light pool. The lit plate alone is nearly invisible in light theme
+   (it only recolours hairlines against white), so a blended radial pool does
+   the heavy lifting: `screen` lifts the dark canvas, `multiply` tints the
+   light one. This is what makes the effect read from across the room. */
+.hero-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background: radial-gradient(
+    circle var(--hero-r) at var(--hero-mx) var(--hero-my),
+    color-mix(in oklab, var(--primary) 55%, transparent) 0%,
+    color-mix(in oklab, var(--primary) 26%, transparent) 40%,
+    color-mix(in oklab, var(--primary) 8%, transparent) 68%,
+    transparent 100%
+  );
+}
+.hero-theme-light .hero-glow {
+  mix-blend-mode: multiply;
+}
+.hero-theme-dark .hero-glow {
+  mix-blend-mode: screen;
+}
+.hero-bg.is-live .hero-glow {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-glow {
+    transition: none;
+  }
+}
+
 /* ------------------------------------------------------- hero backdrop ---
-   Two pixel-aligned frames of the same routing artwork per theme (see
-   components/cover/hero-backdrop.tsx). Cross-fading them on hover fakes a
-   video loop: the alt frame lights different traces and relocates the pulse
-   points, so the circuit appears to carry light. Costs ~20 KB per theme. */
+   Three pixel-aligned plates per theme (base / alt / lit, see
+   components/cover/hero-backdrop.tsx). The lit plate is the whole circuit
+   surging — far too loud to show statically, so it only ever appears through
+   a mask: a one-shot sweep on pointer enter, then a spotlight tracking the
+   cursor. ~124 KB for all six plates. */
+
+/* Registered so the browser can interpolate them. Transitioning the spotlight
+   centre is what makes the light trail the cursor instead of snapping. */
+@property --hero-mx {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --hero-my {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --hero-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .hero-bg {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  --hero-mx: 50%;
+  --hero-my: 50%;
+  --hero-r: 0px;
+  transition:
+    --hero-mx 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    --hero-my 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    --hero-r 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.hero-plate {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* Crop from the left first: the busy half is on the right, the left is the
-     intentionally empty area the headline sits over. */
-  object-fit: cover;
-  object-position: right center;
-  transition: transform 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+.hero-bg.is-live {
+  --hero-r: 420px;
 }
-/* Theme pairs swap in CSS so there's no hydration flash. */
+
 .hero-theme-dark {
   display: none;
 }
@@ -367,37 +418,129 @@
 .dark .hero-theme-dark {
   display: block;
 }
-.hero-plate-alt {
-  opacity: 0;
+
+.hero-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Crop from the left first: the busy half is on the right, the left is the
+     intentionally empty area the headline sits over. */
+  object-fit: cover;
+  object-position: right center;
+}
+.hero-plate-base {
+  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hero-live:hover .hero-plate-base {
+  transform: scale(1.04);
 }
 
-/* Hover the hero and the circuit comes alive. `alternate` on a half-cycle fade
-   gives a smooth ping-pong without a hard jump back to frame one. */
+/* Ambient drift: base <-> alt cross-fade, only while hovering, so the resting
+   page stays completely still. */
 @keyframes hero-frame-cross {
   from {
     opacity: 0;
   }
   to {
-    opacity: 1;
+    opacity: 0.85;
   }
 }
-.hero-live:hover .hero-plate-alt {
-  animation: hero-frame-cross 1.3s ease-in-out infinite alternate;
+.hero-plate-alt {
+  opacity: 0;
 }
-/* A barely-there push-in adds parallax; 1.03 keeps headroom so `cover` never
-   exposes an edge. */
-.hero-live:hover .hero-plate {
-  transform: scale(1.03);
+.hero-bg.is-live .hero-plate-alt {
+  animation: hero-frame-cross 1.6s ease-in-out infinite alternate;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero-live:hover .hero-plate-alt {
-    animation: none;
-    opacity: 0.55;
+/* Cursor spotlight. Radius animates 0 -> 380px on enter, and the soft stop
+   ramp keeps the edge from reading as a hard circle. */
+.hero-plate-lit {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  -webkit-mask-image: radial-gradient(
+    circle var(--hero-r) at var(--hero-mx) var(--hero-my),
+    #000 0%,
+    rgba(0, 0, 0, 0.85) 38%,
+    rgba(0, 0, 0, 0.35) 66%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    circle var(--hero-r) at var(--hero-mx) var(--hero-my),
+    #000 0%,
+    rgba(0, 0, 0, 0.85) 38%,
+    rgba(0, 0, 0, 0.35) 66%,
+    transparent 100%
+  );
+}
+.hero-bg.is-live .hero-plate-lit {
+  opacity: 1;
+}
+
+/* One-shot surge: a bright diagonal band of the lit plate sweeps the hero on
+   entry, so the effect announces itself before the spotlight takes over. */
+.hero-plate-surge {
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 6%,
+    #000 12%,
+    #000 17%,
+    rgba(0, 0, 0, 0.5) 23%,
+    transparent 30%
+  );
+  mask-image: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 6%,
+    #000 12%,
+    #000 17%,
+    rgba(0, 0, 0, 0.5) 23%,
+    transparent 30%
+  );
+  -webkit-mask-size: 220% 100%;
+  mask-size: 220% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: -120% 0;
+  mask-position: -120% 0;
+}
+@keyframes hero-surge {
+  0% {
+    opacity: 0;
+    -webkit-mask-position: -120% 0;
+    mask-position: -120% 0;
   }
-  .hero-live:hover .hero-plate,
-  .hero-plate {
-    transform: none;
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    -webkit-mask-position: 120% 0;
+    mask-position: 120% 0;
+  }
+}
+.hero-bg.is-surging .hero-plate-surge {
+  animation: hero-surge 1.25s cubic-bezier(0.32, 0, 0.28, 1);
+}
+
+/* No @property support: custom props still apply, the spotlight just snaps
+   to the cursor rather than trailing it. Nothing breaks. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg,
+  .hero-plate,
+  .hero-plate-base {
     transition: none;
+  }
+  .hero-bg.is-live .hero-plate-alt,
+  .hero-bg.is-surging .hero-plate-surge {
+    animation: none;
+  }
+  .hero-live:hover .hero-plate-base {
+    transform: none;
   }
 }

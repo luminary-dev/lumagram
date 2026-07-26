@@ -1,31 +1,49 @@
 # Hero backdrop plates
 
-Four WebP plates (~8–11 KB each, 44 KB total) used by
+Six WebP plates (~124 KB total) used by
 `src/components/cover/hero-backdrop.tsx`.
 
-| file                  | role                                      |
-| --------------------- | ----------------------------------------- |
-| `hero-light.webp`     | light theme, frame 1 (default)            |
-| `hero-light-alt.webp` | light theme, frame 2 (fades in on hover)  |
-| `hero-dark.webp`      | dark theme, frame 1 (default)             |
-| `hero-dark-alt.webp`  | dark theme, frame 2 (fades in on hover)   |
+| file                  | role                                                    |
+| --------------------- | ------------------------------------------------------- |
+| `hero-light.webp`     | light, **base** — dim circuit, the resting state         |
+| `hero-light-alt.webp` | light, **alt** — different traces lit, cycles with base  |
+| `hero-light-lit.webp` | light, **lit** — whole board surging, mask-only          |
+| `hero-dark.webp`      | dark, base                                               |
+| `hero-dark-alt.webp`  | dark, alt                                                |
+| `hero-dark-lit.webp`  | dark, lit                                                |
 
 ## How the "video" works
 
-There is no video. Each theme has two **pixel-aligned** frames of the same
-artwork; the alt frame lights a different set of traces and moves the pulse
-points. Cross-fading between them on hover (`@keyframes hero-frame-cross`,
-`alternate`) reads as light travelling through the circuit.
+There is no video. Each theme has three **pixel-aligned** plates and the
+interaction composites them:
 
-Two properties make this work, and both must hold if you regenerate:
+- **resting** — base only; the page is completely still.
+- **pointer enter** — a bright diagonal band of the `lit` plate sweeps across
+  once (`@keyframes hero-surge`), announcing the effect.
+- **while hovering** — a spotlight follows the cursor, revealing the `lit` plate
+  through a radial mask, so the circuit energises wherever you point. The
+  spotlight centre is a `@property`-registered custom property, so the browser
+  interpolates it and the light *trails* the cursor rather than snapping — that
+  lag is most of what sells it. Meanwhile `base` and `alt` cross-fade for drift.
 
-1. **The frames must share geometry.** The alt frame is produced with the image
-   *edit* endpoint using frame 1 as input — never regenerated from the prompt.
-   A fresh generation shifts every line and the cross-fade becomes a cut.
-   Measured on the current pair: mean per-pixel difference ~1–2/255, with only
-   0.13% (light) / 0.49% (dark) of pixels changed at all.
-2. **The left 40% must be identical between frames**, or the headline appears to
-   flicker. Currently 0.00% of pixels differ in that region.
+The `lit` plate is far too loud to display statically; it only ever appears
+through a mask. A blended radial `.hero-glow` pool rides along with it
+(`multiply` in light, `screen` in dark) — without that the reveal is nearly
+invisible in light theme, where the lit plate only recolours hairlines
+against white.
+
+Rules that must hold if you regenerate:
+
+1. **The plates must share geometry.** `alt` and `lit` are produced with the
+   image *edit* endpoint using the base plate as input — never regenerated from
+   the prompt. A fresh generation shifts every line and the cross-fade becomes
+   a cut. Measured: base↔alt mean per-pixel difference ~1–2/255 with only
+   0.13% (light) / 0.49% (dark) of pixels changed. `lit` deliberately diverges
+   more (the glow thickens every line) — edge overlap with base is 73% dark /
+   59% light, which is fine for a masked reveal but would be too loose for a
+   straight cross-fade.
+2. **The left 40% must be identical between base and alt**, or the headline
+   appears to flicker. Currently 0.00% of pixels differ in that region.
 
 ## Regenerating
 
@@ -74,6 +92,24 @@ circuit. Keep the left 40% of the frame empty and unchanged. Do not move, add, o
 any line, node, or shape. No text, no letters, no numbers, no logos, no icons.
 ```
 
-Then convert PNG → WebP at quality 84. The source PNGs are ~1.2–1.5 MB and
-compress ~99% because the artwork is mostly smooth gradient; check the dark
+Frame 3 (`lit`), also `POST /v1/images/edits` with the **base** plate as
+`image` — prefixed with the same "keep the geometry" paragraph as frame 2:
+
+```
+Now power the whole circuit on. Every trace line glows in bright chartreuse #A3E635 with a
+luminous core and a soft halo bleeding into the dark background. Every rounded-rectangle
+node tile is lit from within, with a bright chartreuse rim on its edges and a gentle inner
+glow. Scatter many small brilliant white-green pulse points along all the traces at
+junctions and midpoints, each with a compact bloom. Add subtle volumetric light scatter and
+a faint atmospheric haze around the densest cluster of traces. The effect should look like
+an entire circuit board surging with energy - dramatic, radiant, high contrast against the
+near-black background, while the traces themselves stay exactly where they were.
+```
+
+For the light `lit` plate, swap to `#84CC16` and add: "Keep the canvas itself
+bright and clean — the glow must read clearly against a near-white background,
+so favour saturated line colour and crisp bright pulse points over soft bloom."
+
+Then convert PNG → WebP at quality 84. The source PNGs are ~1.2–1.8 MB and
+compress ~97–99% because the artwork is mostly smooth gradient; check the dark
 plates for banding after any quality change.
