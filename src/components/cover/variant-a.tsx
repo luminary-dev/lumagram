@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Reveal } from "./reveal";
-import { StudioDemo } from "./typing-demo";
 import { SyntaxSectionA } from "./dialect-panel";
 import { CoverThemeToggle } from "./theme-toggle";
 import { HeroScene } from "./hero-scene";
@@ -120,11 +119,7 @@ export function VariantA() {
       </header>
 
       {/* -------------------------------------------------------- hero */}
-      {/* Dark showcase band in both themes: the Prismatic Burst is a glow
-          effect that only reads on a dark field, so the hero pins the dark
-          design tokens (see .cv-hero-showcase) regardless of the page theme. */}
       <section
-        className="cv-hero-showcase"
         style={{
           position: "relative",
           overflow: "hidden",
@@ -159,7 +154,7 @@ export function VariantA() {
             position: "relative",
             margin: "0 auto",
             maxWidth: 1200,
-            padding: "76px 28px 0",
+            padding: "76px 28px 104px",
           }}
         >
           <Reveal
@@ -252,10 +247,6 @@ export function VariantA() {
               Read the docs
               <ArrowUpRight aria-hidden="true" style={{ width: 18, height: 18 }} />
             </Link>
-          </Reveal>
-
-          <Reveal delay={200} style={{ margin: "44px 0 0" }}>
-            <StudioDemo />
           </Reveal>
         </div>
       </section>

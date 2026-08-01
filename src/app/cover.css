@@ -341,62 +341,29 @@
 }
 
 
-/* --------------------------------------------------- hero dark showcase ---
-   The hero pins the dark palette in both themes so the Prismatic Burst (a glow
-   that only reads on a dark field) looks identical light or dark. Overriding
-   the design tokens here cascades to the hero's inline-styled copy — which all
-   reference var(--foreground)/var(--muted-foreground)/var(--primary) — so the
-   headline, lede and CTAs flip to their light-on-dark values automatically.
-   The sticky header and everything below the hero stay theme-driven. */
-.cv-hero-showcase {
-  background: #0a0a0c;
-  /* Re-declare `color` here so the headline (which has no inline colour and
-     would otherwise inherit the concrete value computed up at .cv-root) picks
-     up the overridden light --foreground instead of the page-theme value. */
-  color: var(--foreground);
-  --background: #0a0a0c;
-  --foreground: #f4f4f5;
-  --card: #111113;
-  --card-foreground: #f4f4f5;
-  --primary: #a3e635;
-  --primary-foreground: #0d0d0f;
-  --primary-text: #a3e635;
-  --secondary: #1a1a1d;
-  --secondary-foreground: #f4f4f5;
-  --muted: #1a1a1d;
-  --muted-foreground: #a1a1aa;
-  --accent: #1c1c1f;
-  --accent-foreground: #f4f4f5;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.11);
-  --ring: #a3e635;
-  --cv-hair: rgba(255, 255, 255, 0.14);
-  --glass-bg: rgba(255, 255, 255, 0.055);
-  --glass-bg-strong: rgba(255, 255, 255, 0.085);
-  --glass-bg-soft: rgba(255, 255, 255, 0.03);
-  --glass-border: rgba(255, 255, 255, 0.11);
-  --glass-edge: rgba(255, 255, 255, 0.07);
-  --glass-hi: rgba(255, 255, 255, 0.16);
-  --glass-shadow:
-    0 10px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.34);
-  --glass-shadow-lg:
-    0 24px 60px rgba(0, 0, 0, 0.62), 0 4px 14px rgba(0, 0, 0, 0.4);
-}
-
 /* ------------------------------------------------------- hero scene ---
    Backdrop stage for the hero (see components/cover/hero-scene.tsx). Sits
-   behind the hero content and keeps pointer events so the Holographic Wall can
-   follow the cursor; the copy above it is position:relative and paints later. */
+   behind the hero content; the copy above it is position:relative and paints
+   later. The Prismatic Burst paints its own dark field, so the stage is masked
+   to a bloom on the right — the left (copy) column stays on the theme
+   background, which keeps the hero legible and light in light mode. */
 .hero-scene {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  /* The wall is the hero backdrop, so let it fill the stage — just a gentle
-     fade at the bottom edge so the field blends into the copy below instead of
-     ending on a hard line. Legibility over the copy is handled by .hero-veil. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 100%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 82% 120% at 92% 42%,
+    #000 16%,
+    rgba(0, 0, 0, 0.5) 50%,
+    transparent 80%
+  );
+  mask-image: radial-gradient(
+    ellipse 82% 120% at 92% 42%,
+    #000 16%,
+    rgba(0, 0, 0, 0.5) 50%,
+    transparent 80%
+  );
 }
 /* Legibility veil — see the comment at its call site in variant-a.tsx.
    Sits above .hero-scene (z 0) and below the copy, which is position:relative
