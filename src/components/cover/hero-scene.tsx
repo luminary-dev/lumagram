@@ -4,17 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
 /**
- * Loader/gate for the hero's Holographic Wall backdrop.
+ * Loader/gate for the hero's Prismatic Burst backdrop.
  *
- * It is lazy, so nothing enters the initial bundle and nothing loads at all
- * unless it will actually be seen:
+ * The WebGL shader is lazy, so nothing enters the initial bundle and nothing
+ * loads at all unless it will actually be seen:
  *
  * - `ssr: false` keeps it out of the server render and the main chunk
- * - skipped on narrow viewports, where the copy needs the full width and the
- *   cursor-driven effect has no pointer to follow
+ * - skipped on narrow viewports, where the copy needs the full width
  * - only mounted once the hero is near the viewport
  */
-const HeroHolographic = dynamic(() => import("./hero-holographic"), {
+const HeroPrismatic = dynamic(() => import("./hero-prismatic"), {
   ssr: false,
 });
 
@@ -47,7 +46,7 @@ export function HeroScene() {
       className="hero-scene"
       aria-hidden="true"
     >
-      {show && <HeroHolographic />}
+      {show && <HeroPrismatic />}
     </div>
   );
 }

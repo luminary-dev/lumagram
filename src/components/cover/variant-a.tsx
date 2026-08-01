@@ -120,7 +120,11 @@ export function VariantA() {
       </header>
 
       {/* -------------------------------------------------------- hero */}
+      {/* Dark showcase band in both themes: the Prismatic Burst is a glow
+          effect that only reads on a dark field, so the hero pins the dark
+          design tokens (see .cv-hero-showcase) regardless of the page theme. */}
       <section
+        className="cv-hero-showcase"
         style={{
           position: "relative",
           overflow: "hidden",
