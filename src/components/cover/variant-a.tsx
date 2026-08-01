@@ -4,7 +4,7 @@ import { Reveal } from "./reveal";
 import { StudioDemo } from "./typing-demo";
 import { SyntaxSectionA } from "./dialect-panel";
 import { CoverThemeToggle } from "./theme-toggle";
-import { HeroBackdrop } from "./hero-backdrop";
+import { HeroScene } from "./hero-scene";
 import { ScrollBlur } from "@/components/scroll-blur";
 
 /** Slide-fill CTA pill — the highlighted accent action used across the page. */
@@ -32,7 +32,8 @@ function PillA({
         overflow: "hidden",
         borderRadius: 999,
         background: "var(--primary)",
-        boxShadow: "0 8px 24px color-mix(in oklab, var(--primary) 40%, transparent)",
+        boxShadow:
+          "0 10px 30px color-mix(in oklab, var(--primary) 55%, transparent), 0 2px 8px rgba(0,0,0,.18)",
         padding: pad,
         fontSize,
         fontWeight: 700,
@@ -54,14 +55,6 @@ function PillA({
 export function VariantA() {
   return (
     <div className="cv-root">
-      {/* Ambient frosted-glass backdrop: heavily blurred brand-tinted blobs. */}
-      <div className="aurora" aria-hidden="true">
-        <span className="aurora-blob aurora-1" />
-        <span className="aurora-blob aurora-2" />
-        <span className="aurora-blob aurora-3" />
-        <span className="aurora-blob aurora-4" />
-      </div>
-
       {/* Progressive blur band under the 60px header, fades in on scroll. */}
       <ScrollBlur top={60} />
 
@@ -126,29 +119,35 @@ export function VariantA() {
         </div>
       </header>
 
-      {/* -------------------------------------------------------- hero
-          `hero-live` is the hover target that animates the backdrop frames. */}
+      {/* -------------------------------------------------------- hero */}
       <section
-        className="hero-live"
         style={{
           position: "relative",
           overflow: "hidden",
           borderBottom: "1px solid var(--border)",
         }}
       >
-        <HeroBackdrop />
+        <HeroScene />
+        {/* Legibility veil. The bends animate, so the shader's own mask can
+            only ever be right *on average* — at some frames a bright band
+            drifts under the headline and the copy washes out. This layer is a
+            wash of the page background sat between the shader and the text, so
+            contrast has a floor no matter what frame is on screen. The inner
+            box mirrors the 1200px copy column (plus bleed) so the wash tracks
+            the text at every viewport instead of drifting with the window. */}
+        <div className="hero-veil" aria-hidden="true">
+          <span />
+        </div>
         <div
           aria-hidden="true"
           className="dots"
           style={{
             position: "absolute",
             inset: 0,
-            /* Masked to the left, where the artwork is deliberately empty, so
-               the grid and the traces don't compete. */
             WebkitMaskImage:
-              "radial-gradient(ellipse 70% 80% at 22% 20%, black 18%, transparent 66%)",
+              "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
             maskImage:
-              "radial-gradient(ellipse 70% 80% at 22% 20%, black 18%, transparent 66%)",
+              "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
           }}
         />
         <div
@@ -204,22 +203,13 @@ export function VariantA() {
             </h1>
           </Reveal>
 
-          <Reveal
-            delay={140}
-            style={{
-              marginTop: 30,
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "flex-end",
-              gap: 44,
-            }}
-          >
+          <Reveal delay={140} style={{ marginTop: 30 }}>
             <p
               style={{
                 margin: 0,
                 maxWidth: "54ch",
-                fontSize: 18,
-                lineHeight: 1.6,
+                fontSize: 19.5,
+                lineHeight: 1.62,
                 color: "var(--muted-foreground)",
               }}
             >
@@ -229,31 +219,35 @@ export function VariantA() {
               auto-detects your syntax, exports crisp PNGs, and runs entirely in
               the browser tab you already have open.
             </p>
-            {/* Docs used to live in the header nav; it reads better here as the
-                secondary action next to the primary CTA. */}
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 12,
-              }}
+          </Reveal>
+
+          {/* Both actions on their own centred row: they were tucked to the
+              right of the paragraph, which buried the primary CTA. */}
+          <Reveal
+            delay={190}
+            style={{
+              marginTop: 40,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 16,
+            }}
+          >
+            <PillA
+              label="Open the studio"
+              pad="22px 44px"
+              fontSize={18}
+              iconSize={20}
+            />
+            <Link
+              className="pill-ghost"
+              href="/docs"
+              style={{ padding: "22px 38px", fontSize: 17, fontWeight: 700 }}
             >
-              <PillA
-                label="Open the studio"
-                pad="19px 36px"
-                fontSize={17}
-                iconSize={19}
-              />
-              <Link
-                className="pill-ghost"
-                href="/docs"
-                style={{ padding: "19px 30px", fontSize: 16, fontWeight: 600 }}
-              >
-                Read the docs
-                <ArrowUpRight aria-hidden="true" style={{ width: 17, height: 17 }} />
-              </Link>
-            </div>
+              Read the docs
+              <ArrowUpRight aria-hidden="true" style={{ width: 18, height: 18 }} />
+            </Link>
           </Reveal>
 
           <Reveal delay={200} style={{ margin: "44px 0 0" }}>
@@ -306,8 +300,8 @@ export function VariantA() {
             style={{
               margin: "20px auto 0",
               maxWidth: "46ch",
-              fontSize: 17,
-              lineHeight: 1.6,
+              fontSize: 18.5,
+              lineHeight: 1.62,
               color: "var(--muted-foreground)",
             }}
           >
@@ -338,6 +332,25 @@ export function VariantA() {
               <ArrowUpRight aria-hidden="true" style={{ width: 16, height: 16 }} />
             </Link>
           </div>
+          {/* The footer address is easy to miss; the closing CTA is where a
+              reader who is still unsure actually stops. */}
+          <p
+            className="font-mono"
+            style={{
+              margin: "26px auto 0",
+              fontSize: 12.5,
+              color: "var(--muted-foreground)",
+            }}
+          >
+            Questions, feedback or support —{" "}
+            <a
+              className="ul"
+              href="mailto:support@luminary-dev.xyz"
+              style={{ color: "var(--primary-text)", fontWeight: 600 }}
+            >
+              support@luminary-dev.xyz
+            </a>
+          </p>
         </Reveal>
       </section>
 
@@ -373,6 +386,13 @@ export function VariantA() {
           <Link className="ul" href="/docs" style={{ color: "var(--foreground)" }}>
             Docs
           </Link>
+          <a
+            className="ul"
+            href="mailto:support@luminary-dev.xyz"
+            style={{ color: "var(--foreground)" }}
+          >
+            support@luminary-dev.xyz
+          </a>
           <a
             className="ul"
             href="https://luminary-dev.xyz"

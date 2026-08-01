@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { themedIcon } from "@/lib/catalog";
 import { DEMO_ICONS, SCRIPT } from "./dialects";
 
 /* Tokens from the design runtime: a node/edge switches "on" once the typed
@@ -59,8 +60,16 @@ function NodeA({ on, src, label }: { on: boolean; src: string; label: string }) 
         padding: "13px 8px",
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" style={{ width: 34, height: 34 }} />
+      {/* The Users mark is near-black and vanished on the dark canvas: the
+          studio swaps in a generated light variant via themedIcon(), and this
+          mockup has to do the same or it silently disagrees with the app.
+          Emitted as a pair and picked in CSS, so there's no hydration flash. */}
+      {/* eslint-disable @next/next/no-img-element */}
+      <img className="cv-ico cv-ico-light" src={src} alt="" />
+      {themedIcon(src, true) !== src && (
+        <img className="cv-ico cv-ico-dark" src={themedIcon(src, true)} alt="" />
+      )}
+      {/* eslint-enable @next/next/no-img-element */}
       <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1 }}>
         {label}
       </span>

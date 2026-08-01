@@ -26,15 +26,87 @@ import "./docs.css";
  */
 
 const SECTIONS = [
-  { href: "#start", label: "First diagram", n: "01" },
-  { href: "#nodes", label: "Nodes & icons", n: "02" },
-  { href: "#arrows", label: "Arrows", n: "03" },
-  { href: "#groups", label: "Groups", n: "04" },
-  { href: "#style", label: "Styling & focus", n: "05" },
-  { href: "#dialects", label: "Dialects", n: "06" },
-  { href: "#walkthrough", label: "Full walkthrough", n: "07" },
-  { href: "#canvas", label: "Canvas & export", n: "08" },
-  { href: "#gotchas", label: "Gotchas", n: "09" },
+  { href: "#what", label: "What this is", n: "01" },
+  { href: "#start", label: "First diagram", n: "02" },
+  { href: "#nodes", label: "Boxes & icons", n: "03" },
+  { href: "#arrows", label: "Arrows", n: "04" },
+  { href: "#groups", label: "Groups", n: "05" },
+  { href: "#style", label: "Colour & focus", n: "06" },
+  { href: "#recipes", label: "Copy-paste recipes", n: "07" },
+  { href: "#dialects", label: "Other syntaxes", n: "08" },
+  { href: "#walkthrough", label: "Full walkthrough", n: "09" },
+  { href: "#canvas", label: "Editing & export", n: "10" },
+  { href: "#shortcuts", label: "Shortcuts", n: "11" },
+  { href: "#glossary", label: "Plain-English glossary", n: "12" },
+  { href: "#faq", label: "Questions & fixes", n: "13" },
+  { href: "#contact", label: "Still stuck?", n: "14" },
+];
+
+/* Copy-paste starters. Each is a whole working file — the point is that a
+   reader with no cloud background can paste one and immediately have something
+   on screen, then change the words. */
+const RECIPES = [
+  {
+    title: "A website with a database",
+    blurb:
+      "The most common shape there is. Someone visits your site, the site reads and writes data.",
+    code: "Visitors (users) -> Website (nextjs) -> Database (postgres)",
+  },
+  {
+    title: "Adding a cache and backups",
+    blurb:
+      "A cache remembers recent answers so the database is asked less often. Backups copy the data somewhere safe overnight.",
+    code:
+      "Visitors (users) -> Website (nextjs)\nWebsite -> Cache (redis) : fast lookups\nWebsite -> Database (postgres) : everything else\nDatabase --> Backups (s3) : nightly [gray]",
+  },
+  {
+    title: "Signing in and paying",
+    blurb:
+      "Two jobs handed to outside companies rather than built yourself — a login provider and a payments provider.",
+    code:
+      "Visitors (users) -> App (nextjs)\nApp -> Login (auth0) : sign in [blue]\nApp -> Payments (stripe) : charge card [violet]\nApp -> Database (postgres)",
+  },
+  {
+    title: "Grouping things that live together",
+    blurb:
+      "Braces draw a box around whatever is inside them. Useful for showing what runs where.",
+    code:
+      "Visitors (users) -> Gateway (api)\ncloud aws {\n  Gateway -> Worker (lambda)\n  Worker -> Store (s3)\n}",
+  },
+];
+
+/* Everything the app responds to. Written out because a non-technical reader
+   will not guess that F2 renames or that L locks the canvas. */
+const SHORTCUTS = [
+  { keys: "⌘ / Ctrl + Enter", what: "Draw the diagram from whatever is in the text box" },
+  { keys: "⌘ / Ctrl + Z", what: "Undo the last change" },
+  { keys: "Double-click a name", what: "Rename that box" },
+  { keys: "F2", what: "Same as double-clicking — rename the selected box" },
+  { keys: "i", what: "Change the icon on the selected box" },
+  { keys: "Backspace", what: "Delete whatever is selected" },
+  { keys: "L", what: "Lock the layout so dragging the canvas cannot move things" },
+  { keys: "Shift + click", what: "Select several boxes, which reveals the align tools" },
+  { keys: "Drag from a box's dot", what: "Draw a new arrow to another box" },
+];
+
+/* Plain-English definitions. Assume the reader has never touched a cloud
+   console and has no idea what any of these acronyms stand for. */
+const GLOSSARY = [
+  { t: "Box (node)", d: "One thing in your system — a website, a database, a person. Anything you name becomes one." },
+  { t: "Arrow (edge)", d: "A line between two boxes meaning \"this talks to that\". The arrowhead shows which direction." },
+  { t: "Group / container", d: "A box drawn around other boxes, to show they belong together or run in the same place." },
+  { t: "Cloud", d: "A company that rents you computers over the internet. The big three are Amazon (AWS), Microsoft (Azure) and Google (GCP)." },
+  { t: "Region", d: "Which part of the world those rented computers physically sit in — for example London or Virginia." },
+  { t: "VPC", d: "Virtual Private Cloud. A fenced-off private network inside your cloud account, so your things can talk to each other but not to strangers." },
+  { t: "Subnet", d: "A smaller fenced area inside a VPC. Usually one for things the public may reach, one for things only you may reach." },
+  { t: "Load balancer", d: "Stands in front of several identical servers and spreads incoming visitors across them, so no single one is overwhelmed." },
+  { t: "CDN", d: "Content Delivery Network. Keeps copies of your images and pages in many countries so they load quickly wherever the visitor is." },
+  { t: "Cache", d: "A small, very fast store of recent answers, so the slow thing behind it gets asked less often." },
+  { t: "Queue", d: "A waiting line for jobs. Work is dropped in at one end and picked up later at the other, so nothing is lost at busy times." },
+  { t: "Icon nickname", d: "The short word in brackets, like (postgres). It is how you tell Lumagram which logo to put on a box." },
+  { t: "Syntax", d: "The rules for how you write the lines. Lumagram understands three sets of rules and works out which you are using." },
+  { t: "Layout engine", d: "The part that decides where every box goes and how the arrows bend, so you never position anything by hand. Ours is called ELK." },
+  { t: "PNG", d: "A picture file. The kind you can drop into a document, a slide deck or a chat message." },
 ];
 
 /* Built up one line at a time in the walkthrough section. Each step shows the
@@ -164,22 +236,42 @@ const CANVAS_CARDS = [
 
 const GOTCHAS = [
   {
-    q: "My icon didn't resolve",
-    a: "The nickname matched nothing — the node still renders with a generic icon and a warning names the miss. Try the service's short name (ec2, alb, aks) rather than its full product title, or an explicit [icon: x].",
+    q: "Do I need to know what any of these services are?",
+    a: "No. Type ordinary words — Website, Database, Payments — and you get labelled boxes. The service nicknames in brackets only change which logo appears; the diagram works perfectly well without any of them.",
   },
   {
-    q: "Layout jumped after I regenerated",
-    a: "Generate re-runs the automatic ELK layout, so hand-dragged positions are recomputed. Fine-tune positions last — or press L to lock the canvas against accidental moves, and ⌘/Ctrl + Z to undo one.",
+    q: "Nothing happened when I typed",
+    a: "The picture is drawn when you ask for it, not as you type. Press Generate diagram, or ⌘/Ctrl + Enter.",
   },
   {
-    q: "Mermaid file renders flat",
-    a: "Only subgraph blocks become containers. Mermaid has no VPC concept, so add native vpc/subnet blocks after import.",
+    q: "My icon didn't appear",
+    a: "The nickname matched nothing, so the box kept a generic icon and a warning names the miss. Try the short, common name — ec2, alb, postgres — rather than a full product title. Or pick one by hand: double-click the icon and search.",
   },
   {
-    q: "Export looks cropped",
-    a: "Export captures the canvas as shown. Press Fit view first so the whole graph is in frame — or zoom into one area on purpose for a close-up.",
+    q: "A word I used turned into a box by mistake",
+    a: "Every name in an arrow line becomes a box, so a stray word makes a stray box. Delete the word, or start the line with # to turn it into a note the compiler ignores.",
   },
-];
+  {
+    q: "Everything moved when I pressed Generate",
+    a: "Generate re-runs the automatic layout, so anything you dragged by hand is recalculated. Do your hand-tidying last — or press L to lock the layout, and ⌘/Ctrl + Z to undo.",
+  },
+  {
+    q: "My Mermaid file came out flat",
+    a: "Only subgraph blocks become containers. Mermaid has no concept of a VPC, so add native vpc or subnet blocks after importing.",
+  },
+  {
+    q: "The exported image is cut off",
+    a: "Export captures the canvas exactly as shown. Press Fit view first so the whole diagram is in frame — or zoom into one area deliberately for a close-up.",
+  },
+  {
+    q: "Is my diagram sent anywhere?",
+    a: "No. Everything runs in your browser and your draft is saved in this browser only. Nothing is uploaded, and there is no account to create.",
+  },
+  {
+    q: "How do I share it with someone?",
+    a: "Download the PNG and send that, or copy the text of your diagram — the text is the whole thing, so anyone who pastes it into the studio sees exactly what you see.",
+  },
+]
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return <div className="ld-kicker">{children}</div>;
@@ -262,10 +354,102 @@ export default function DocsPage() {
         </aside>
 
         <main className="ld-main">
-          {/* 01 · first diagram */}
+          {/* 01 · what this is */}
+          <section id="what" className="ld-section">
+            <Reveal>
+              <Eyebrow>01 · what this is</Eyebrow>
+              <h2 className="ld-h2">You describe it. Lumagram draws it.</h2>
+              <p className="ld-p">
+                An <strong>architecture diagram</strong> is a picture of how the
+                parts of a piece of software fit together — which piece talks to
+                which. People draw them to explain a system to somebody new, to
+                plan a change before making it, or to put a clear picture in a
+                document.
+              </p>
+              <p className="ld-p">
+                Normally you would drag boxes around in a drawing tool and lose
+                an afternoon nudging them into line. Here you write one sentence
+                per connection, press a button, and the finished picture appears
+                — evenly spaced, with the arrows routed for you and the right
+                logos already attached.
+              </p>
+            </Reveal>
+
+            <Reveal>
+              <DExample
+                head="this is a complete diagram"
+                code={"Visitors -> Website -> Database"}
+                caption="Three ordinary words and two arrows. Nothing was installed, nothing was positioned by hand, and no account was created."
+              >
+                <DNode service="users" label="Visitors" />
+                <DEdge />
+                <DNode service="nextjs" label="Website" />
+                <DEdge />
+                <DNode service="postgres" label="Database" />
+              </DExample>
+            </Reveal>
+
+            <Reveal>
+              <h3 className="ld-h3">You do not need to be technical</h3>
+              <p className="ld-p">
+                Nothing here assumes you know what a load balancer is. Type
+                plain words — <code>Website</code>, <code>Payments</code>,{" "}
+                <code>Customers</code> — and you get labelled boxes. Lumagram
+                quietly tries to match each name against a library of 7,800+
+                official logos, so <code>Database</code> tends to arrive wearing
+                a database icon. When it doesn&apos;t recognise a word, you
+                simply get a clean labelled box, which is a perfectly good
+                diagram.
+              </p>
+              <p className="ld-p">
+                Any term you don&apos;t recognise in this page is explained in
+                plain English in the{" "}
+                <a className="ld-ul" href="#glossary">
+                  glossary
+                </a>
+                , and section{" "}
+                <a className="ld-ul" href="#recipes">
+                  07
+                </a>{" "}
+                has finished examples you can paste in and edit.
+              </p>
+            </Reveal>
+
+            <Reveal>
+              <div className="ld-steps">
+                <div className="ld-step">
+                  <span className="ld-step-n">no install</span>
+                  <h3>It runs in this browser</h3>
+                  <p>
+                    There is nothing to download and nothing to set up. The page
+                    you are reading and the studio are the whole product.
+                  </p>
+                </div>
+                <div className="ld-step">
+                  <span className="ld-step-n">no account</span>
+                  <h3>Nothing is uploaded</h3>
+                  <p>
+                    Your diagram never leaves your machine. The draft is saved in
+                    this browser, so closing the tab does not lose your work.
+                  </p>
+                </div>
+                <div className="ld-step">
+                  <span className="ld-step-n">no lock-in</span>
+                  <h3>The text is the file</h3>
+                  <p>
+                    Your diagram is a few lines of plain text. Copy them into a
+                    document or a repo; anyone who pastes them back sees exactly
+                    what you saw.
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 02 · first diagram */}
           <section id="start" className="ld-section">
             <Reveal>
-              <Eyebrow>01 · first diagram</Eyebrow>
+              <Eyebrow>02 · first diagram</Eyebrow>
               <h2 className="ld-h2">One arrow is a valid diagram.</h2>
               <p className="ld-p">
                 Open the studio and type into the left pane. Hit <strong>Generate diagram</strong>{" "}
@@ -309,10 +493,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 02 · nodes & icons */}
+          {/* 03 · boxes & icons */}
           <section id="nodes" className="ld-section">
             <Reveal>
-              <Eyebrow>02 · nodes &amp; icons</Eyebrow>
+              <Eyebrow>03 · boxes &amp; icons</Eyebrow>
               <h2 className="ld-h2">Naming a thing creates it.</h2>
               <p className="ld-p">
                 Any word that appears in an arrow becomes a node. To attach an icon, put a nickname
@@ -350,10 +534,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 03 · arrows */}
+          {/* 04 · arrows */}
           <section id="arrows" className="ld-section">
             <Reveal>
-              <Eyebrow>03 · arrows</Eyebrow>
+              <Eyebrow>04 · arrows</Eyebrow>
               <h2 className="ld-h2">Every edge form, in one table.</h2>
               <p className="ld-p">
                 Chain as many hops as you like on one line. Edges are counted in the order you
@@ -411,10 +595,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 04 · groups */}
+          {/* 05 · groups */}
           <section id="groups" className="ld-section">
             <Reveal>
-              <Eyebrow>04 · groups</Eyebrow>
+              <Eyebrow>05 · groups</Eyebrow>
               <h2 className="ld-h2">Real containers, nested as deep as you need.</h2>
               <p className="ld-p">
                 Groups are layout objects, not decoration — ELK sizes and routes around them, so a
@@ -501,10 +685,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 05 · styling & focus */}
+          {/* 06 · colour & focus */}
           <section id="style" className="ld-section">
             <Reveal>
-              <Eyebrow>05 · styling &amp; focus</Eyebrow>
+              <Eyebrow>06 · colour &amp; focus</Eyebrow>
               <h2 className="ld-h2">Make one flow the point of the picture.</h2>
             </Reveal>
             <Reveal>
@@ -560,10 +744,46 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 06 · imported dialects */}
+          {/* 07 · copy-paste recipes */}
+          <section id="recipes" className="ld-section">
+            <Reveal>
+              <Eyebrow>07 · copy-paste recipes</Eyebrow>
+              <h2 className="ld-h2">Start from something that already works.</h2>
+              <p className="ld-p">
+                Each of these is a whole diagram, not a fragment. Copy one into
+                the studio, press <strong>Generate diagram</strong>, then change
+                the words to match your own system. Renaming{" "}
+                <code>Website</code> to <code>Booking portal</code> is a
+                perfectly good way to learn this.
+              </p>
+            </Reveal>
+
+            {RECIPES.map((r) => (
+              <Reveal key={r.title}>
+                <div className="ld-card">
+                  <div className="ld-card-head">{r.title}</div>
+                  <p className="ld-recipe-blurb">{r.blurb}</p>
+                  <pre className="ld-pre ld-pre-sm">
+                    <code>{r.code}</code>
+                  </pre>
+                </div>
+              </Reveal>
+            ))}
+
+            <Reveal>
+              <p className="ld-p">
+                Notice the small differences between them: a colon adds a label
+                to an arrow, two dashes make it dashed, square brackets set a
+                colour, and braces draw a box around a group. Those four things
+                cover most diagrams anyone needs.
+              </p>
+            </Reveal>
+          </section>
+
+          {/* 08 · imported dialects */}
           <section id="dialects" className="ld-section">
             <Reveal>
-              <Eyebrow>06 · imported dialects</Eyebrow>
+              <Eyebrow>08 · other syntaxes</Eyebrow>
               <h2 className="ld-h2">Paste Mermaid or Eraser unchanged.</h2>
               <p className="ld-p">
                 The parser sniffs the first few lines and switches dialect on its own — a{" "}
@@ -576,10 +796,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 07 · full walkthrough */}
+          {/* 09 · full walkthrough */}
           <section id="walkthrough" className="ld-section">
             <Reveal>
-              <Eyebrow>07 · full walkthrough</Eyebrow>
+              <Eyebrow>09 · full walkthrough</Eyebrow>
               <h2 className="ld-h2">One real diagram, built line by line.</h2>
               <p className="ld-p">
                 Everything above in one go. This is a three-tier checkout path
@@ -663,10 +883,10 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 08 · canvas & export */}
+          {/* 10 · editing & export */}
           <section id="canvas" className="ld-section">
             <Reveal>
-              <Eyebrow>08 · canvas &amp; export</Eyebrow>
+              <Eyebrow>10 · editing &amp; export</Eyebrow>
               <h2 className="ld-h2">Edit either side. The text stays the source of truth.</h2>
               <p className="ld-p">
                 Drag a node, draw an edge, double-click to rename — with{" "}
@@ -690,11 +910,62 @@ export default function DocsPage() {
             </Reveal>
           </section>
 
-          {/* 09 · gotchas */}
-          <section id="gotchas" className="ld-section">
+          {/* 11 · shortcuts */}
+          <section id="shortcuts" className="ld-section">
             <Reveal>
-              <Eyebrow>09 · gotchas</Eyebrow>
-              <h2 className="ld-h2">Four things that catch people out.</h2>
+              <Eyebrow>11 · shortcuts</Eyebrow>
+              <h2 className="ld-h2">Everything the studio responds to.</h2>
+              <p className="ld-p">
+                None of these are required — you can do all of it with the
+                buttons on screen. They are here because nobody guesses that{" "}
+                <code>L</code> locks the canvas.
+              </p>
+            </Reveal>
+            <Reveal>
+              <div className="ld-card">
+                <dl className="ld-rows">
+                  {SHORTCUTS.map((k) => (
+                    <div key={k.keys} className="ld-row ld-rowhi">
+                      <dt>{k.keys}</dt>
+                      <dd>{k.what}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 12 · glossary */}
+          <section id="glossary" className="ld-section">
+            <Reveal>
+              <Eyebrow>12 · plain-english glossary</Eyebrow>
+              <h2 className="ld-h2">Every word on this page, explained.</h2>
+              <p className="ld-p">
+                Cloud documentation is full of acronyms that everybody pretends
+                to know. Here is what each one actually means, in ordinary
+                language. You do not need any of it to draw a diagram — it is
+                here for when you meet the words elsewhere.
+              </p>
+            </Reveal>
+            <Reveal>
+              <div className="ld-card">
+                <dl className="ld-rows">
+                  {GLOSSARY.map((g) => (
+                    <div key={g.t} className="ld-row ld-row-wide ld-rowhi">
+                      <dt>{g.t}</dt>
+                      <dd>{g.d}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 13 · questions & fixes */}
+          <section id="faq" className="ld-section">
+            <Reveal>
+              <Eyebrow>13 · questions &amp; fixes</Eyebrow>
+              <h2 className="ld-h2">If something looks wrong, it is probably one of these.</h2>
             </Reveal>
             <Reveal>
               <div className="ld-card">
@@ -706,6 +977,33 @@ export default function DocsPage() {
                     </div>
                   ))}
                 </dl>
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 14 · get in touch */}
+          <section id="contact" className="ld-section">
+            <Reveal>
+              <Eyebrow>14 · still stuck?</Eyebrow>
+              <h2 className="ld-h2">Ask us. A person will answer.</h2>
+              <p className="ld-p">
+                If something here didn&apos;t make sense, if a diagram
+                won&apos;t come out the way you pictured it, or if you just want
+                to tell us what you think — write to us. Questions from people
+                who don&apos;t consider themselves technical are especially
+                welcome; they are usually the ones that show us where the
+                documentation is wrong.
+              </p>
+            </Reveal>
+            <Reveal>
+              <div className="ld-card ld-contact">
+                <a className="ld-contact-mail" href="mailto:support@luminary-dev.xyz">
+                  support@luminary-dev.xyz
+                </a>
+                <p className="ld-contact-note">
+                  Support, questions, bug reports, feature requests, reviews and
+                  general inquiries all go to the same place.
+                </p>
               </div>
             </Reveal>
           </section>
@@ -738,14 +1036,19 @@ export default function DocsPage() {
           </span>{" "}
           &nbsp;lumagram docs · MIT · icon assets remain property of their owners
         </p>
-        <a
-          href="https://luminary-dev.xyz"
-          target="_blank"
-          rel="noreferrer"
-          className="ld-ul ld-footer-link"
-        >
-          luminary-dev.xyz
-        </a>
+        <span className="ld-footer-links">
+          <a href="mailto:support@luminary-dev.xyz" className="ld-ul ld-footer-link">
+            support@luminary-dev.xyz
+          </a>
+          <a
+            href="https://luminary-dev.xyz"
+            target="_blank"
+            rel="noreferrer"
+            className="ld-ul ld-footer-link"
+          >
+            luminary-dev.xyz
+          </a>
+        </span>
       </footer>
     </div>
   );

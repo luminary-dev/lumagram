@@ -133,10 +133,12 @@
   justify-content: center;
   gap: 9px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  /* Reads as a real second action, not a ghost: a defined edge and a solid
+     enough surface to hold its own against the primary. */
+  border: 1.5px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+  background: var(--glass-bg-strong);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow-lg);
   color: var(--foreground);
   transition:
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
@@ -335,130 +337,99 @@
   }
 }
 
-/* Cursor light pool. The lit plate alone is nearly invisible in light theme
-   (it only recolours hairlines against white), so a blended radial pool does
-   the heavy lifting: `screen` lifts the dark canvas, `multiply` tints the
-   light one. This is what makes the effect read from across the room. */
-.hero-glow {
+
+/* ------------------------------------------------------- hero scene ---
+   WebGL stage for the living graph (see components/cover/hero-scene.tsx).
+   Sits behind the hero content; masked so it thins toward the top-left where
+   the headline sits, and never ends on a visible edge. Clicks that land on
+   empty background re-solve the layout, so this layer keeps pointer events
+   while the canvas inside does not. */
+.hero-scene {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  transition: opacity 0.45s ease;
-  background: radial-gradient(
-    circle var(--hero-r) at var(--hero-mx) var(--hero-my),
-    color-mix(in oklab, var(--primary) 24%, transparent) 0%,
-    color-mix(in oklab, var(--primary) 11%, transparent) 42%,
-    color-mix(in oklab, var(--primary) 3%, transparent) 70%,
-    transparent 100%
-  );
+  z-index: 0;
+  overflow: hidden;
+  /* Beams are the hero backdrop, so let them fill the stage — just a gentle
+     fade at the bottom edge so the field blends into the copy below instead of
+     ending on a hard line. Legibility over the copy is handled by .hero-veil. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 100%);
 }
-.hero-theme-light .hero-glow {
-  mix-blend-mode: multiply;
-}
-.hero-theme-dark .hero-glow {
-  mix-blend-mode: screen;
-}
-.hero-bg.is-live .hero-glow {
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-glow {
-    transition: none;
-  }
-}
-
-/* ------------------------------------------------------- hero backdrop ---
-   Exploded 3D diagram in three depth layers per theme (see
-   components/cover/hero-backdrop.tsx). Depth comes from parallax + a slight
-   tilt, not from glow — the previous accent haze was overpowering.
-   ~140 KB per theme, transparent WebP over the page background. */
-
-/* Registered so the browser interpolates them: the layers drift toward the
-   cursor instead of snapping, and that lag is most of the effect. */
-@property --px {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@property --py {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-.hero-bg {
+/* Legibility veil — see the comment at its call site in variant-a.tsx.
+   Sits above .hero-scene (z 0) and below the copy, which is position:relative
+   and therefore paints later. Purely a wash of --background, so it is
+   theme-correct with no extra tokens. */
+.hero-veil {
   position: absolute;
   inset: 0;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  --px: 0;
-  --py: 0;
-  transition:
-    --px 0.9s cubic-bezier(0.16, 1, 0.3, 1),
-    --py 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hero-veil > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  /* Copy column is max-width 1200; +120 each side so the falloff finishes off
+     the text rather than cutting at the column edge. */
+  width: min(100%, 1440px);
+  transform: translateX(-50%);
+  /* Left-to-right scrim: near-solid background under the copy column, fading to
+     fully transparent past centre so the beams read at full strength on the
+     right. A vertical layer lifts the very top and bottom edges too. The beams
+     are bold, so the copy needs a real backing — but only where the copy is. */
+  background:
+    linear-gradient(
+      90deg,
+      var(--background) 0%,
+      color-mix(in oklab, var(--background) 82%, transparent) 26%,
+      color-mix(in oklab, var(--background) 40%, transparent) 46%,
+      transparent 64%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--background) 55%, transparent) 0%,
+      transparent 22%,
+      transparent 82%,
+      color-mix(in oklab, var(--background) 40%, transparent) 100%
+    );
 }
 
-.hero-theme-dark {
-  display: none;
+/* The beams fill the stage; three.js sizes the canvas from this box. In light
+   mode the shaded beam edges read as hard near-black lines against white, so
+   the layer is dialed back there; dark mode keeps them at full strength. */
+.hero-bends {
+  position: absolute;
+  inset: 0;
+  opacity: 0.62;
 }
-.dark .hero-theme-light {
-  display: none;
+.dark .hero-bends {
+  opacity: 1;
 }
-.dark .hero-theme-dark {
+.hero-bends .beams-canvas {
+  position: absolute;
+  inset: 0;
+}
+.hero-bends canvas {
   display: block;
-}
-
-/* Perspective container: the whole stack tilts a few degrees toward the
-   cursor, which reads as dimensional far more cheaply than real 3D. */
-.hero-stage {
-  position: absolute;
-  inset: 0;
-  perspective: 1200px;
-  transform-style: preserve-3d;
-  transform: rotateY(calc(var(--px) * 5deg)) rotateX(calc(var(--py) * -3.5deg));
-}
-
-.hero-layer {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
-  /* `contain` keeps the composed placement intact; `cover` would re-crop and
-     undo the left-hand clearance baked into the plates. */
-  object-fit: contain;
-  object-position: right center;
 }
 
-/* Depth rates: the near layer travels furthest, the far layer barely moves. */
-.hero-layer-back {
-  transform: translate3d(calc(var(--px) * 16px), calc(var(--py) * 11px), 0);
+/* Studio-mockup icons: light/dark pair picked in CSS, mirroring themedIcon()
+   on the real canvas. Without this the near-black Users mark disappears in
+   dark mode. */
+.cv-ico {
+  width: 34px;
+  height: 34px;
 }
-.hero-layer-mid {
-  transform: translate3d(calc(var(--px) * 38px), calc(var(--py) * 24px), 0);
+.cv-ico-dark {
+  display: none;
 }
-.hero-layer-front {
-  transform: translate3d(calc(var(--px) * 74px), calc(var(--py) * 46px), 0);
+.dark .cv-ico-light:not(:only-of-type) {
+  display: none;
 }
-
-/* Hovering lifts the subject a touch, so the hero acknowledges the cursor
-   without a colour wash.
-   Note: only `scale` transitions here. Transitioning `transform` as well would
-   double-smooth it — the --px/--py interpolation already eases every layer — and
-   the subject would visibly lag behind the near and far layers. */
-.hero-layer-mid {
-  transition: scale 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.hero-bg.is-live .hero-layer-mid {
-  scale: 1.03;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-bg,
-  .hero-stage,
-  .hero-layer,
-  .hero-layer-mid {
-    transition: none;
-    transform: none;
-    scale: none;
-  }
+.dark .cv-ico-dark {
+  display: block;
 }

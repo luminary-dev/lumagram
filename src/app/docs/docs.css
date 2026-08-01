@@ -195,7 +195,7 @@
 .ld-lede {
   margin: 18px 0 0;
   max-width: 60ch;
-  font-size: 17px;
+  font-size: 19px;
   line-height: 1.65;
   color: var(--muted-foreground);
 }
@@ -216,7 +216,7 @@
   box-shadow: var(--glass-shadow);
   padding: 9px 16px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-foreground);
   transition:
     transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
@@ -266,8 +266,8 @@
 .ld-toclink {
   display: block;
   border-left: 2px solid transparent;
-  padding: 6px 0 6px 12px;
-  font-size: 13px;
+  padding: 7px 0 7px 12px;
+  font-size: 14px;
   color: var(--muted-foreground);
   transition:
     border-color 0.2s,
@@ -303,15 +303,15 @@
 /* ---------- section typography ---------- */
 .ld-h2 {
   margin: 12px 0 0;
-  font-size: 34px;
+  font-size: 37px;
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
 .ld-p {
-  margin: 12px 0 0;
-  font-size: 16px;
-  line-height: 1.7;
+  margin: 13px 0 0;
+  font-size: 17.5px;
+  line-height: 1.72;
   color: var(--muted-foreground);
 }
 .ld-p code,
@@ -344,13 +344,13 @@
   margin: 0;
   padding: 20px;
   font-family: var(--font-mono);
-  font-size: 13.5px;
-  line-height: 26px;
+  font-size: 14.5px;
+  line-height: 27px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .ld-pre-sm {
-  font-size: 13px;
+  font-size: 14px;
 }
 .ld-k {
   color: var(--primary);
@@ -392,12 +392,12 @@
 }
 .ld-step h3 {
   margin: 8px 0 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 .ld-step p {
   margin: 6px 0 0;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.6;
   color: var(--muted-foreground);
 }
@@ -479,7 +479,7 @@
 .ld-row dd,
 .ld-row-desc {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.6;
   color: var(--muted-foreground);
 }
@@ -524,7 +524,7 @@
 }
 .ld-panel-note {
   margin: 18px 0 0;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.6;
   color: var(--muted-foreground);
 }
@@ -585,7 +585,7 @@
 }
 .ld-note {
   margin: 0 0 16px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.65;
   color: var(--muted-foreground);
 }
@@ -610,7 +610,7 @@
 }
 .ld-cheat dd {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
   color: var(--muted-foreground);
 }
@@ -640,7 +640,7 @@
 }
 .ld-canvas-card p {
   margin: 6px 0 0;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.6;
   color: var(--muted-foreground);
 }
@@ -1122,6 +1122,53 @@
 }
 .ldg-step-body {
   margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+
+/* ---------- h3 sub-headings + recipe blurbs (added with the beginner copy) --- */
+.ld-h3 {
+  margin: 30px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ld-recipe-blurb {
+  margin: 0;
+  border-bottom: 1px solid var(--glass-edge);
+  padding: 14px 20px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+
+/* ---------- contact ---------- */
+.ld-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+.ld-contact {
+  padding: 26px 22px;
+  text-align: center;
+}
+.ld-root a.ld-contact-mail {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: clamp(17px, 2.4vw, 23px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--primary-text);
+}
+.ld-root a.ld-contact-mail:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ld-contact-note {
+  margin: 12px auto 0;
+  max-width: 46ch;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--muted-foreground);
