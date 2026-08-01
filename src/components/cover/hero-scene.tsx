@@ -4,19 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
 /**
- * Loader/gate for the hero's Beams backdrop.
+ * Loader/gate for the hero's Holographic Wall backdrop.
  *
- * WebGL and its shader are lazy, so nothing enters the initial bundle and
- * nothing loads at all unless it will actually be seen:
+ * It is lazy, so nothing enters the initial bundle and nothing loads at all
+ * unless it will actually be seen:
  *
  * - `ssr: false` keeps it out of the server render and the main chunk
- * - skipped on narrow viewports, where the copy needs the full width
- * - only fetched once the hero is near the viewport
- *
- * Under prefers-reduced-motion it still loads but paints a single static
- * frame — this is a background wash, not motion anyone needs shielding from.
+ * - skipped on narrow viewports, where the copy needs the full width and the
+ *   cursor-driven effect has no pointer to follow
+ * - only mounted once the hero is near the viewport
  */
-const HeroBeams = dynamic(() => import("./hero-beams"), { ssr: false });
+const HeroHolographic = dynamic(() => import("./hero-holographic"), {
+  ssr: false,
+});
 
 export function HeroScene() {
   const ref = useRef<HTMLDivElement>(null);
@@ -47,7 +47,7 @@ export function HeroScene() {
       className="hero-scene"
       aria-hidden="true"
     >
-      {show && <HeroBeams />}
+      {show && <HeroHolographic />}
     </div>
   );
 }

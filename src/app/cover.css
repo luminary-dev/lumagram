@@ -221,6 +221,9 @@
   }
 }
 .dots {
+  /* Decorative only — must not intercept the pointer, or the hero backdrop
+     (the cursor-driven Holographic Wall) never sees the mouse. */
+  pointer-events: none;
   background-image: radial-gradient(
     color-mix(in oklab, var(--foreground) 18%, transparent) 1px,
     transparent 1px
@@ -339,17 +342,15 @@
 
 
 /* ------------------------------------------------------- hero scene ---
-   WebGL stage for the living graph (see components/cover/hero-scene.tsx).
-   Sits behind the hero content; masked so it thins toward the top-left where
-   the headline sits, and never ends on a visible edge. Clicks that land on
-   empty background re-solve the layout, so this layer keeps pointer events
-   while the canvas inside does not. */
+   Backdrop stage for the hero (see components/cover/hero-scene.tsx). Sits
+   behind the hero content and keeps pointer events so the Holographic Wall can
+   follow the cursor; the copy above it is position:relative and paints later. */
 .hero-scene {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  /* Beams are the hero backdrop, so let them fill the stage — just a gentle
+  /* The wall is the hero backdrop, so let it fill the stage — just a gentle
      fade at the bottom edge so the field blends into the copy below instead of
      ending on a hard line. Legibility over the copy is handled by .hero-veil. */
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 100%);
@@ -376,9 +377,9 @@
   width: min(100%, 1440px);
   transform: translateX(-50%);
   /* Left-to-right scrim: near-solid background under the copy column, fading to
-     fully transparent past centre so the beams read at full strength on the
-     right. A vertical layer lifts the very top and bottom edges too. The beams
-     are bold, so the copy needs a real backing — but only where the copy is. */
+     fully transparent past centre so the wall reads at full strength on the
+     right. A vertical layer lifts the very top and bottom edges too — the copy
+     needs a real backing, but only where the copy actually is. */
   background:
     linear-gradient(
       90deg,
@@ -396,25 +397,11 @@
     );
 }
 
-/* The beams fill the stage; three.js sizes the canvas from this box. In light
-   mode the shaded beam edges read as hard near-black lines against white, so
-   the layer is dialed back there; dark mode keeps them at full strength. */
+/* The Holographic Wall fills the stage. Its resting glyphs are faint and the
+   lime only blooms under the cursor, so no per-theme dimming is needed. */
 .hero-bends {
   position: absolute;
   inset: 0;
-  opacity: 0.62;
-}
-.dark .hero-bends {
-  opacity: 1;
-}
-.hero-bends .beams-canvas {
-  position: absolute;
-  inset: 0;
-}
-.hero-bends canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 /* Studio-mockup icons: light/dark pair picked in CSS, mirroring themedIcon()
