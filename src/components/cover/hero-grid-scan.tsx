@@ -30,7 +30,7 @@ export default function HeroGridScan() {
     <div className="hero-bends">
       <GridScan
         gridScale={0.1}
-        lineThickness={1}
+        lineThickness={1.7}
         lineJitter={0.06}
         scanDirection="pingpong"
         scanDuration={2.4}
@@ -38,7 +38,7 @@ export default function HeroGridScan() {
         scanOpacity={0.6}
         noiseIntensity={0.008}
         // Grid lines: clearly visible on the dark hero, soft grey on white.
-        linesColor={dark ? "#6b7280" : "#cdd2da"}
+        linesColor={dark ? "#98a1b3" : "#c4cad3"}
         // Scan pulse: brand lime, a touch deeper in light mode so it reads on white.
         scanColor={dark ? "#a3e635" : "#65a30d"}
       />
