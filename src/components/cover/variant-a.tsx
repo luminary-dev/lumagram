@@ -128,18 +128,6 @@ export function VariantA() {
       >
         <HeroScene />
         <div
-          aria-hidden="true"
-          className="dots"
-          style={{
-            position: "absolute",
-            inset: 0,
-            WebkitMaskImage:
-              "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
-            maskImage:
-              "radial-gradient(ellipse 80% 80% at 30% 20%, black 20%, transparent 72%)",
-          }}
-        />
-        <div
           style={{
             position: "relative",
             margin: "0 auto",

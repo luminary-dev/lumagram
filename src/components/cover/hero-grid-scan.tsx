@@ -37,8 +37,8 @@ export default function HeroGridScan() {
         scanDelay={1.2}
         scanOpacity={0.6}
         noiseIntensity={0.008}
-        // Grid lines: present-but-quiet on the dark hero, soft grey on white.
-        linesColor={dark ? "#454b57" : "#cdd2da"}
+        // Grid lines: clearly visible on the dark hero, soft grey on white.
+        linesColor={dark ? "#6b7280" : "#cdd2da"}
         // Scan pulse: brand lime, a touch deeper in light mode so it reads on white.
         scanColor={dark ? "#a3e635" : "#65a30d"}
       />
