@@ -146,6 +146,8 @@ export function VariantA() {
               textTransform: "uppercase",
               letterSpacing: ".1em",
               color: "var(--muted-foreground)",
+              textShadow:
+                "0 0 12px var(--background), 0 0 6px var(--background)",
             }}
           >
             <span
@@ -188,6 +190,11 @@ export function VariantA() {
                 fontSize: 19.5,
                 lineHeight: 1.62,
                 color: "var(--muted-foreground)",
+                // Soft halo of the page background so the copy clears the grid
+                // lines behind it without a visible panel. Tracks --background,
+                // so it's white in light mode and near-black in dark.
+                textShadow:
+                  "0 0 14px var(--background), 0 0 14px var(--background), 0 0 6px var(--background)",
               }}
             >
               A handful of plain-text lines become a laid-out, icon-accurate
