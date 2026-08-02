@@ -39,7 +39,7 @@ export default function HeroGridScan() {
         noiseIntensity={0.008}
         // Grid lines: clearly visible on the dark hero, light/airy on white so
         // the copy reads over them without needing a scrim.
-        linesColor={dark ? "#98a1b3" : "#e2e6ec"}
+        linesColor={dark ? "#98a1b3" : "#eef1f5"}
         // Scan pulse: brand lime, a touch deeper in light mode so it reads on white.
         scanColor={dark ? "#a3e635" : "#65a30d"}
       />
