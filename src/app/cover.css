@@ -356,37 +356,6 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
 }
-/* Legibility veil — see the comment at its call site in variant-a.tsx.
-   Sits above .hero-scene (z 0) and below the copy, which is position:relative
-   and therefore paints later. Purely a wash of --background, so it is
-   theme-correct with no extra tokens. */
-.hero-veil {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.hero-veil > span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  /* Copy column is max-width 1200; +120 each side so the falloff finishes off
-     the text rather than cutting at the column edge. */
-  width: min(100%, 1440px);
-  transform: translateX(-50%);
-  /* Gentle left-to-right scrim so the grid stays subtle behind the copy column
-     but reads at full strength on the right. The grid lines are already faint,
-     so this is a light wash — just enough to keep contrast under the headline
-     while the lime scan pulse sweeps through. */
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--background) 78%, transparent) 0%,
-    color-mix(in oklab, var(--background) 42%, transparent) 34%,
-    transparent 62%
-  );
-}
 
 /* The Grid Scan fills the stage. It is transparent, so it composites over the
    theme background and works in both light and dark. */

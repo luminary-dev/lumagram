@@ -127,16 +127,6 @@ export function VariantA() {
         }}
       >
         <HeroScene />
-        {/* Legibility veil. The bends animate, so the shader's own mask can
-            only ever be right *on average* — at some frames a bright band
-            drifts under the headline and the copy washes out. This layer is a
-            wash of the page background sat between the shader and the text, so
-            contrast has a floor no matter what frame is on screen. The inner
-            box mirrors the 1200px copy column (plus bleed) so the wash tracks
-            the text at every viewport instead of drifting with the window. */}
-        <div className="hero-veil" aria-hidden="true">
-          <span />
-        </div>
         <div
           aria-hidden="true"
           className="dots"
