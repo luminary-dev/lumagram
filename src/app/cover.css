@@ -41,7 +41,9 @@
   z-index: 60;
   border: 0;
   border-bottom: 1px solid var(--glass-edge);
-  background: var(--glass-bg);
+  /* Tint of the page background (not the white glass) so the bar blends into
+     the hero in both themes instead of reading as a grey frosted strip. */
+  background: color-mix(in oklab, var(--background) 70%, transparent);
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
 }
 /* Frosted card used for the studio mockup and the syntax panel. */
@@ -344,26 +346,15 @@
 /* ------------------------------------------------------- hero scene ---
    Backdrop stage for the hero (see components/cover/hero-scene.tsx). Sits
    behind the hero content; the copy above it is position:relative and paints
-   later. The Prismatic Burst paints its own dark field, so the stage is masked
-   to a bloom on the right — the left (copy) column stays on the theme
-   background, which keeps the hero legible and light in light mode. */
+   later. The Grid Scan is transparent (just lines), so it fills the stage and
+   only fades at the bottom edge to blend into the section below. */
 .hero-scene {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  -webkit-mask-image: radial-gradient(
-    ellipse 82% 120% at 92% 42%,
-    #000 16%,
-    rgba(0, 0, 0, 0.5) 50%,
-    transparent 80%
-  );
-  mask-image: radial-gradient(
-    ellipse 82% 120% at 92% 42%,
-    #000 16%,
-    rgba(0, 0, 0, 0.5) 50%,
-    transparent 80%
-  );
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
 }
 /* Legibility veil — see the comment at its call site in variant-a.tsx.
    Sits above .hero-scene (z 0) and below the copy, which is position:relative
@@ -385,39 +376,33 @@
      the text rather than cutting at the column edge. */
   width: min(100%, 1440px);
   transform: translateX(-50%);
-  /* Left-to-right scrim: near-solid background under the copy column, fading to
-     fully transparent past centre so the wall reads at full strength on the
-     right. A vertical layer lifts the very top and bottom edges too — the copy
-     needs a real backing, but only where the copy actually is. */
-  background:
-    linear-gradient(
-      90deg,
-      var(--background) 0%,
-      color-mix(in oklab, var(--background) 82%, transparent) 26%,
-      color-mix(in oklab, var(--background) 40%, transparent) 46%,
-      transparent 64%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--background) 55%, transparent) 0%,
-      transparent 22%,
-      transparent 82%,
-      color-mix(in oklab, var(--background) 40%, transparent) 100%
-    );
+  /* Gentle left-to-right scrim so the grid stays subtle behind the copy column
+     but reads at full strength on the right. The grid lines are already faint,
+     so this is a light wash — just enough to keep contrast under the headline
+     while the lime scan pulse sweeps through. */
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--background) 78%, transparent) 0%,
+    color-mix(in oklab, var(--background) 42%, transparent) 34%,
+    transparent 62%
+  );
 }
 
-/* The Prismatic Burst fills the stage. It paints its own dark field, so the
-   copy's legibility is handled by .hero-veil rather than any dimming here. */
+/* The Grid Scan fills the stage. It is transparent, so it composites over the
+   theme background and works in both light and dark. */
 .hero-bends {
   position: absolute;
   inset: 0;
 }
-.prismatic-burst-container {
+.gridscan {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
+}
+.gridscan canvas {
+  display: block;
 }
 
 /* Studio-mockup icons: light/dark pair picked in CSS, mirroring themedIcon()

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
 /**
- * Loader/gate for the hero's Prismatic Burst backdrop.
+ * Loader/gate for the hero's Grid Scan backdrop.
  *
  * The WebGL shader is lazy, so nothing enters the initial bundle and nothing
  * loads at all unless it will actually be seen:
@@ -13,7 +13,7 @@ import dynamic from "next/dynamic";
  * - skipped on narrow viewports, where the copy needs the full width
  * - only mounted once the hero is near the viewport
  */
-const HeroPrismatic = dynamic(() => import("./hero-prismatic"), {
+const HeroGridScan = dynamic(() => import("./hero-grid-scan"), {
   ssr: false,
 });
 
@@ -46,7 +46,7 @@ export function HeroScene() {
       className="hero-scene"
       aria-hidden="true"
     >
-      {show && <HeroPrismatic />}
+      {show && <HeroGridScan />}
     </div>
   );
 }
