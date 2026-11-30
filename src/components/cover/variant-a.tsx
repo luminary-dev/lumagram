@@ -192,7 +192,7 @@ export function VariantA() {
             >
               A handful of plain-text lines become a laid-out, icon-accurate
               cloud diagram — ELK orthogonal routing, nested clouds, VPCs and
-              subnets, and 7,800+ official AWS, Azure and GCP marks. It
+              subnets, and 8,000+ official AWS, Azure and GCP marks. It
               auto-detects your syntax, exports crisp PNGs, and runs entirely in
               the browser tab you already have open.
             </p>

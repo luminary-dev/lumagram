@@ -19,11 +19,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://lumagram.luminary-dev.xyz"),
   title: "Lumagram — architecture diagrams from text, drawing, or AI",
   description:
-    "Describe your architecture in text — or draw it — and download a clean diagram. 7,800+ AWS, Azure, GCP, dev-tool and SaaS icons. A product by Luminary.",
+    "Describe your architecture in text — or draw it — and download a clean diagram. 8,000+ AWS, Azure, GCP, dev-tool and SaaS icons. A product by Luminary.",
   openGraph: {
     title: "Lumagram",
     description:
-      "Architecture diagrams from text, drawing, or AI — with 7,800+ cloud and dev icons. A product by Luminary.",
+      "Architecture diagrams from text, drawing, or AI — with 8,000+ cloud and dev icons. A product by Luminary.",
     url: "https://lumagram.luminary-dev.xyz",
     siteName: "Lumagram",
     type: "website",

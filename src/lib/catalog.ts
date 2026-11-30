@@ -292,6 +292,21 @@ const CURATED: Array<[path: string, aliases: string[]]> = [
   ["brands/tailscale.svg", ["tailscale"]],
   ["brands/jsonwebtokens.svg", ["jwt", "json web token"]],
   ["brands/openid.svg", ["openid", "oidc", "sso"]],
+  // Cloud security, zero trust & identity vendors
+  ["brands/upwind.svg", ["upwind", "cnapp"]],
+  ["brands/wiz.svg", ["wiz", "wiz.io", "cspm"]],
+  ["brands/crowdstrike.svg", ["crowdstrike", "falcon", "edr"]],
+  ["brands/sentinelone.svg", ["sentinelone", "s1"]],
+  ["brands/paloaltonetworks.svg", ["palo alto", "palo alto networks", "prisma cloud", "prisma access"]],
+  ["brands/orcasecurity.svg", ["orca", "orca security"]],
+  ["brands/twingate.svg", ["twingate", "ztna", "zero trust"]],
+  ["brands/zscaler.svg", ["zscaler", "zia", "zpa"]],
+  ["brands/netskope.svg", ["netskope", "sase", "casb"]],
+  ["brands/cloudflare.svg", ["cloudflare", "cloudflare zero trust", "cloudflare tunnel"]],
+  ["brands/duo.svg", ["duo", "cisco duo", "duo security"]],
+  ["brands/pingidentity.svg", ["ping identity", "pingfederate", "pingone"]],
+  ["brands/cyberark.svg", ["cyberark", "pam"]],
+  ["brands/doppler.svg", ["doppler", "secrets manager doppler"]],
   // Infra, messaging & orchestration
   ["dev/nats.svg", ["nats"]],
   ["brands/apachepulsar.svg", ["pulsar", "apache pulsar"]],
@@ -475,7 +490,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
 export const PROVIDER_FILTERS = ["all", "aws", "azure", "gcp", "general", "dev", "brands"] as const;
 
 // Cross-provider AI lens: OpenAI/Claude/Gemini-style brands plus each cloud's AI/ML services.
-const AI_RE = /openai|claude|anthropic|gemini|copilot|hugging ?face|mistral|deepseek|perplexity|ollama|midjourney|stability|langchain|llama|groq|cohere|nvidia|qwen|kimi|bedrock|sagemaker|vertex|automl|dialogflow|cognitive|bot service|machine learning|artificial intelligence|neural|deep ?learning|genai|generative|chatgpt|gpt|augmented ai|comprehend|rekognition|polly|textract|transcribe|translate|lex\b|kendra|personalize|forecast|deepracer|openrouter|replicate|pytorch|tensorflow|keras|jupyter|mlflow|kubeflow|pinecone|qdrant|milvus|chroma|\bai\b|\bml\b/i;
+const AI_RE = /openai|claude|anthropic|gemini|copilot|hugging ?face|mistral|deepseek|perplexity|ollama|midjourney|stability|langchain|llama|groq|cohere|nvidia|qwen|kimi|bedrock|sagemaker|vertex|automl|dialogflow|cognitive|bot service|machine learning|artificial intelligence|neural|deep ?learning|genai|generative|chatgpt|gpt|augmented ai|comprehend|rekognition|polly|textract|transcribe|translate|lex\b|kendra|personalize|forecast|deepracer|openrouter|replicate|together ai|fireworks|coreweave|runpod|langfuse|langsmith|helicone|weaviate|zilliz|pytorch|tensorflow|keras|jupyter|mlflow|kubeflow|pinecone|qdrant|milvus|chroma|\bai\b|\bml\b/i;
 export const isAIEntry = (e: CatalogEntry) => AI_RE.test(e.label);
 
 /** Cross-provider type lenses for the palette — matched against label + category. */
@@ -509,22 +524,22 @@ export const CATEGORY_FILTERS: Array<{ key: string; label: string; re: RegExp }>
   {
     key: "security",
     label: "Auth & Security",
-    re: /\bauth|iam\b|identity|cognito|okta|clerk|keycloak|oauth|openid|\bsso\b|\bjwt\b|security|secret|vault|\bkms\b|encrypt|certificate|shield|guard ?duty|detective|inspector|snyk|firewall|\bwaf\b|sentinel|defender|entra|active directory|macie|1password|bitwarden|wireguard|tailscale|lets ?encrypt/i,
+    re: /\bauth|iam\b|identity|cognito|okta|clerk|keycloak|oauth|openid|\bsso\b|\bjwt\b|security|secret|vault|\bkms\b|encrypt|certificate|shield|guard ?duty|detective|inspector|snyk|firewall|\bwaf\b|sentinel|defender|entra|active directory|macie|1password|bitwarden|wireguard|tailscale|lets ?encrypt|upwind|twingate|\bwiz\b|crowdstrike|zscaler|sentinelone|netskope|orca|aqua ?security|sysdig|tenable|qualys|rapid7|semgrep|gitguardian|veracode|checkmarx|sonar ?(qube|cloud)|\bmend\b|check point|fortinet|palo alto|cyberark|sailpoint|beyondtrust|delinea|tanium|axonius|armis|huntress|varonis|vectra|\bisland\b|forcepoint|proofpoint|mimecast|knowbe4|endor ?labs|aikido|\bsocket\b(?!\.io)|sentra|cyera|wazuh|\btines\b|vanta|secureframe|jamf|netbird|pomerium|teleport|ping ?identity|\bduo\b|jumpcloud|onelogin|descope|frontegg|kinde|stytch|workos|supertokens|authzed|openfga|doppler|akeyless|kubescape|sigstore|osquery/i,
   },
   {
     key: "messaging",
     label: "Messaging & Events",
-    re: /queue|\bsqs\b|\bsns\b|kafka|rabbit|pulsar|\bnats\b|event|pub ?sub|service bus|kinesis|stream|\bmq\b|celery|firehose|eventbridge|notification/i,
+    re: /queue|\bsqs\b|\bsns\b|kafka|rabbit|pulsar|\bnats\b|event|pub ?sub|service bus|kinesis|stream|\bmq\b|celery|firehose|eventbridge|notification|confluent|redpanda/i,
   },
   {
     key: "devops",
     label: "DevOps & CI",
-    re: /github|gitlab|\bgit\b|bitbucket|jenkins|circleci|travis|pipeline|codebuild|codedeploy|codecommit|actions|argo|terraform|ansible|puppet|chef|cloudformation|pulumi|devops|deploy|vercel|netlify|heroku|artifact/i,
+    re: /github|gitlab|\bgit\b|bitbucket|jenkins|circleci|travis|pipeline|codebuild|codedeploy|codecommit|actions|argo|terraform|ansible|puppet|chef|cloudformation|pulumi|devops|deploy|vercel|netlify|heroku|artifact|spacelift|env0|harness|crossplane|launchdarkly/i,
   },
   {
     key: "monitoring",
     label: "Monitoring",
-    re: /cloudwatch|monitor|grafana|prometheus|datadog|sentry|\blogs?\b|trace|alarm|observab|new ?relic|splunk|elastic|opentelemetry|pagerduty|uptime|health|x-?ray|application insights/i,
+    re: /cloudwatch|monitor|grafana|prometheus|datadog|sentry|\blogs?\b|trace|alarm|observab|new ?relic|splunk|elastic|opentelemetry|pagerduty|uptime|health|x-?ray|application insights|honeycomb|logz|coralogix|cribl|groundcover|incident\.io|rootly|firehydrant|sysdig|dynatrace|langfuse|langsmith|helicone/i,
   },
   {
     key: "frontend",
@@ -534,7 +549,7 @@ export const CATEGORY_FILTERS: Array<{ key: string; label: string; re: RegExp }>
   {
     key: "analytics",
     label: "Analytics & Data",
-    re: /athena|glue|\bemr\b|databricks|spark|hadoop|airflow|dataflow|dataproc|bigquery|redshift|analytics|quicksight|tableau|looker|power ?bi|\betl\b|warehouse|data ?(lake|set|hub|brew|sync)|synapse|fabric|metabase/i,
+    re: /athena|glue|\bemr\b|databricks|spark|hadoop|airflow|dataflow|dataproc|bigquery|redshift|analytics|quicksight|tableau|looker|power ?bi|\betl\b|warehouse|data ?(lake|set|hub|brew|sync)|synapse|fabric|metabase|fivetran|\bdbt\b|\bsegment\b|amplitude|hightouch|statsig|launchdarkly/i,
   },
   {
     key: "social",
@@ -544,7 +559,7 @@ export const CATEGORY_FILTERS: Array<{ key: string; label: string; re: RegExp }>
   {
     key: "payments",
     label: "Payments",
-    re: /stripe|paypal|payment|billing|checkout|square|razorpay|wise\b|visa|mastercard|amex|klarna|shopify|commerce|invoice/i,
+    re: /stripe|paypal|payment|billing|checkout|square|razorpay|wise\b|visa|mastercard|amex|klarna|shopify|commerce|invoice|sumup|postmark/i,
   },
 ];
 
