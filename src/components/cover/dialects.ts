@@ -47,7 +47,7 @@ export const DIALECTS: Record<DialectKey, Dialect> = {
       { t: "A --> B", d: "Dashed — good for async / logging edges" },
       {
         t: "Name (service)",
-        d: "Icon by service nickname — fuzzy-resolved against 7,800 marks",
+        d: "Icon by service nickname — fuzzy-resolved against 8,000 marks",
       },
       {
         t: "cloud aws { vpc { … } }",

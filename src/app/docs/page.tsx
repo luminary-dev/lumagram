@@ -395,7 +395,7 @@ export default function DocsPage() {
                 Nothing here assumes you know what a load balancer is. Type
                 plain words — <code>Website</code>, <code>Payments</code>,{" "}
                 <code>Customers</code> — and you get labelled boxes. Lumagram
-                quietly tries to match each name against a library of 7,800+
+                quietly tries to match each name against a library of 8,000+
                 official logos, so <code>Database</code> tends to arrive wearing
                 a database icon. When it doesn&apos;t recognise a word, you
                 simply get a clean labelled box, which is a perfectly good
@@ -500,7 +500,7 @@ export default function DocsPage() {
               <h2 className="ld-h2">Naming a thing creates it.</h2>
               <p className="ld-p">
                 Any word that appears in an arrow becomes a node. To attach an icon, put a nickname
-                in parentheses — resolution is fuzzy across 7,800+ icons, so <code>rds</code>,{" "}
+                in parentheses — resolution is fuzzy across 8,000+ icons, so <code>rds</code>,{" "}
                 <code>database</code> and <code>db</code> land on the same official mark, while{" "}
                 <code>postgres</code> or <code>github</code> pick their own logos. Prefer an exact
                 pick? <code>Name [icon: x]</code> is explicit. Icons that would vanish on a dark

@@ -44,7 +44,7 @@ export default function OgImage() {
           Lumagram
         </div>
         <div style={{ marginTop: 20, fontSize: 34, color: "#a1a1aa", display: "flex", maxWidth: 900, lineHeight: 1.4 }}>
-          Architecture diagrams from text, drawing, or AI — with 7,800+ cloud and dev icons.
+          Architecture diagrams from text, drawing, or AI — with 8,000+ cloud and dev icons.
         </div>
         <div
           style={{
